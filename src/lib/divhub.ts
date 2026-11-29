@@ -304,6 +304,38 @@ export function getExamYear(resource?: {
   return null;
 }
 
+const ROMAN_UNIT: Record<string, number> = {
+  i: 1,
+  ii: 2,
+  iii: 3,
+  iv: 4,
+  v: 5,
+  vi: 6,
+  vii: 7,
+  viii: 8,
+  ix: 9,
+  x: 10,
+};
+
+/** Unit number written in a title, like "Unit 3" or "Unit III". */
+export function getUnit(
+  resource?: {
+    title?: string | null;
+    description?: string | null;
+    file_path?: string | null;
+    file_name?: string | null;
+  } | null,
+): number | null {
+  if (!resource) return null;
+  const text = `${resource.title || ""} ${resource.description || ""} ${resource.file_path || ""} ${resource.file_name || ""}`;
+  const match = text.match(/\bunit[\s._-]*(\d{1,2}|viii|vii|vi|iv|ix|iii|ii|x|v|i)\b/i);
+  if (!match?.[1]) return null;
+  const token = match[1].toLowerCase();
+  const value = /^\d+$/.test(token) ? parseInt(token, 10) : ROMAN_UNIT[token];
+  if (!value || value < 1 || value > 10) return null;
+  return value;
+}
+
 export function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString(undefined, {
     day: "numeric",

@@ -7,6 +7,7 @@ import {
   getDriveDownloadUrl,
   getExamType,
   getExamYear,
+  getUnit,
   getSubjectColor,
   resolveResourceUrl,
   prefetchResourceUrl,
@@ -29,6 +30,7 @@ export function ResourceCard({
   const subjectColor = getSubjectColor(resource.subjects);
   const examType = getExamType(resource);
   const examYear = getExamYear(resource);
+  const unit = getUnit(resource);
 
   async function handleDownload() {
     if (resource.drive_file_id) {
@@ -74,6 +76,12 @@ export function ResourceCard({
           {/* Header Tag / Badge Strip */}
           <div className="flex items-center justify-between gap-2 min-h-[26px]">
             <div className="flex flex-wrap items-center gap-1.5">
+              {unit ? (
+                <span className="rounded-md border border-hairline bg-hairline-soft/60 px-2 py-0.5 text-[11px] font-semibold text-ink">
+                  Unit {unit}
+                </span>
+              ) : null}
+
               {examType ? (
                 <span
                   className="rounded-md px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider shadow-2xs"
@@ -92,7 +100,7 @@ export function ResourceCard({
                 </span>
               ) : null}
 
-              {!examType && !examYear && resource.category ? (
+              {!examType && !examYear && !unit && resource.category ? (
                 <span
                   className="rounded-md px-2 py-0.5 text-[11px] font-semibold tracking-wide"
                   style={{
@@ -105,7 +113,7 @@ export function ResourceCard({
               ) : null}
             </div>
 
-            {showCategory && resource.category && (examType || examYear) ? (
+            {showCategory && resource.category && (examType || examYear || unit) ? (
               <span className="text-[11px] font-medium text-mute">
                 {CATEGORY_META[resource.category]?.label ?? resource.category}
               </span>

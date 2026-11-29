@@ -7,6 +7,7 @@ import {
   getDriveDownloadUrl,
   getExamType,
   getExamYear,
+  getUnit,
   getSubjectColor,
   resolveResourceUrl,
   prefetchResourceUrl,
@@ -34,6 +35,7 @@ export function ResourceRow({
   const subjectColor = getSubjectColor(resource.subjects);
   const examType = getExamType(resource);
   const examYear = getExamYear(resource);
+  const unit = getUnit(resource);
 
   async function handleDownload() {
     if (resource.drive_file_id) {
@@ -91,12 +93,22 @@ export function ResourceRow({
                 >
                   {resource.subjects.name}
                 </Link>
-                {showCategory || examType || examYear ? <span aria-hidden="true">·</span> : null}
+                {showCategory || examType || examYear || unit ? (
+                  <span aria-hidden="true">·</span>
+                ) : null}
               </>
             ) : null}
             {showCategory ? (
               <>
                 <span>{CATEGORY_META[resource.category].label}</span>
+                {examType || examYear || unit ? <span aria-hidden="true">·</span> : null}
+              </>
+            ) : null}
+            {unit ? (
+              <>
+                <span className="font-semibold text-ink/80 bg-hairline px-1.5 py-0.5 rounded text-xs">
+                  Unit {unit}
+                </span>
                 {examType || examYear ? <span aria-hidden="true">·</span> : null}
               </>
             ) : null}
