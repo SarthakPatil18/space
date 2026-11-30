@@ -106,6 +106,18 @@ function setCachedSignedUrl(filePath: string, url: string): void {
   }
 }
 
+/** PostgREST and Postgres name the column that the current schema does not have. */
+function missingInsertedColumn(error: { message?: string; code?: string }): string | null {
+  const message = error.message ?? "";
+  const postgrest = message.match(/Could not find the '([^']+)' column/);
+  if (postgrest?.[1]) return postgrest[1];
+  if (error.code === "42703") {
+    const postgres = message.match(/column "([a-zA-Z0-9_]+)"/);
+    if (postgres?.[1]) return postgres[1];
+  }
+  return null;
+}
+
 /** Rejects paths that could escape the bucket prefix or exhaust the cache. */
 function isValidStoragePath(value: unknown): value is string {
   return (
@@ -273,25 +285,27 @@ export const adminInsertResourceServer = createServerFn({ method: "POST" })
     if (p.exam_type) cleanPayload["exam_type"] = p.exam_type;
     if (p.year) cleanPayload["year"] = p.year;
 
+    const requiredColumns = new Set(["subject_id", "title", "category", "file_path"]);
     let { error } = await adminSupabase.from("resources").insert(cleanPayload as any);
 
-    // Fallback if schema does not have exam_type or year
-    if (
-      error &&
-      (error.message?.includes("exam_type") ||
-        error.message?.includes("year") ||
-        error.code === "PGRST204" ||
-        error.code === "42703")
-    ) {
-      delete cleanPayload["exam_type"];
-      delete cleanPayload["year"];
-      error = (await adminSupabase.from("resources").insert(cleanPayload as any)).error;
-    }
-
-    // Fallback if file_size exceeds constraint
-    if (error && (error.message?.includes("file_size") || error.code === "23514")) {
-      cleanPayload["file_size"] = null;
-      error = (await adminSupabase.from("resources").insert(cleanPayload as any)).error;
+    // The live table may not have the review columns yet. Drop only the missing
+    // column and try again, so a newer payload still saves on the current schema.
+    for (let attempt = 0; attempt < 6 && error; attempt++) {
+      const missing = missingInsertedColumn(error);
+      if (missing && !requiredColumns.has(missing) && missing in cleanPayload) {
+        delete cleanPayload[missing];
+        error = (await adminSupabase.from("resources").insert(cleanPayload as any)).error;
+        continue;
+      }
+      if (
+        cleanPayload["file_size"] != null &&
+        (error.message?.includes("file_size") || error.code === "23514")
+      ) {
+        cleanPayload["file_size"] = null;
+        error = (await adminSupabase.from("resources").insert(cleanPayload as any)).error;
+        continue;
+      }
+      break;
     }
 
     if (error) {
