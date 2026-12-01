@@ -20,6 +20,7 @@ export type ModalResource = {
   exam_type?: string | null;
   year?: number | null;
   drive_file_id?: string | null;
+  previewUrl?: string | null;
 } | null;
 
 function getFileType(fileOrPath: string): "image" | "ppt" | "pdf" {
@@ -54,6 +55,13 @@ export function PdfViewerModal({
 
   async function handleDownload() {
     if (!url || !resource) return;
+    if (resource.previewUrl) {
+      const downloadUrl = resource.previewUrl.includes("download=1")
+        ? resource.previewUrl
+        : `${resource.previewUrl}${resource.previewUrl.includes("?") ? "&" : "?"}download=1`;
+      window.open(downloadUrl, "_blank", "noopener,noreferrer");
+      return;
+    }
     if (resource.drive_file_id) {
       window.open(getDriveDownloadUrl(resource.drive_file_id), "_blank", "noopener,noreferrer");
       return;
@@ -111,6 +119,14 @@ export function PdfViewerModal({
     setError(null);
     setUrl(null);
     setIsMobile(isMobileUser());
+
+    if (resource.previewUrl) {
+      setUrl(resource.previewUrl);
+      setLoading(false);
+      return () => {
+        isMounted = false;
+      };
+    }
 
     if (resource.drive_file_id) {
       setUrl(getDrivePreviewUrl(resource.drive_file_id));

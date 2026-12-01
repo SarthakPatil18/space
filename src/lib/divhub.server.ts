@@ -3,7 +3,8 @@ import { createClient } from "@supabase/supabase-js";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import type { Category } from "./divhub";
+import { isAllowedUploadName, type Category } from "./divhub";
+import { clientAddress, rateLimit } from "./request-guard.server";
 
 let cachedEnv: Record<string, string> | null = null;
 
@@ -173,12 +174,77 @@ export function verifyAdminToken(token?: string): boolean {
   }
 }
 
+/** A storage path can be signed only when a published catalog row points at it. */
+async function isPublishedStoragePath(filePath: string): Promise<boolean> {
+  const adminSupabase = getAdminClient();
+  const withStatus = await adminSupabase
+    .from("resources")
+    .select("status")
+    .eq("file_path", filePath)
+    .limit(1);
+
+  if (!withStatus.error) {
+    const status = withStatus.data?.[0]?.status;
+    if (!withStatus.data?.length) return false;
+    return status == null || status === "approved";
+  }
+
+  const message = withStatus.error.message ?? "";
+  const missingStatus =
+    withStatus.error.code === "PGRST204" ||
+    withStatus.error.code === "42703" ||
+    message.includes("status");
+  if (!missingStatus) return false;
+
+  const plain = await adminSupabase
+    .from("resources")
+    .select("id")
+    .eq("file_path", filePath)
+    .limit(1);
+  return !plain.error && (plain.data?.length ?? 0) > 0;
+}
+
+const DRIVE_PREVIEW_TTL_MS = 10 * 60 * 1000;
+
+export function createDrivePreviewToken(fileId: string): string {
+  const secret = getAdminSecret();
+  if (!secret) throw new Error("Admin access is not configured on this deployment.");
+  const expiresAt = (Date.now() + DRIVE_PREVIEW_TTL_MS).toString(36);
+  const signature = crypto
+    .createHmac("sha256", secret)
+    .update(`drive-preview:${fileId}:${expiresAt}`)
+    .digest("base64url");
+  return `${expiresAt}.${signature}`;
+}
+
+export function verifyDrivePreviewToken(fileId: string, token: string): boolean {
+  const secret = getAdminSecret();
+  if (!secret || !fileId || !token) return false;
+  const [expiresAt, signature] = token.split(".");
+  if (!expiresAt || !signature) return false;
+
+  const expiresAtMs = parseInt(expiresAt, 36);
+  if (!Number.isFinite(expiresAtMs) || Date.now() > expiresAtMs) return false;
+
+  const expected = crypto
+    .createHmac("sha256", secret)
+    .update(`drive-preview:${fileId}:${expiresAt}`)
+    .digest("base64url");
+  const tokenBuf = Buffer.from(signature);
+  const expectedBuf = Buffer.from(expected);
+  if (tokenBuf.length !== expectedBuf.length) return false;
+  return crypto.timingSafeEqual(tokenBuf, expectedBuf);
+}
+
 /** Resolves temporary signed read URL for a student opening a resource. */
 export const getSignedUrlServer = createServerFn({ method: "POST" })
   .validator((filePath: string) => filePath)
   .handler(async ({ data: filePath }) => {
     if (!isValidStoragePath(filePath)) {
       throw new Error("Invalid file path");
+    }
+    if (!(await isPublishedStoragePath(filePath))) {
+      throw new Error("This file is not available.");
     }
 
     // Return cached URL if still valid
@@ -211,6 +277,14 @@ export const adminVerifySecretServer = createServerFn({ method: "POST" })
       };
     }
 
+    if (!rateLimit(`admin-login:${clientAddress()}`, 8, 15 * 60 * 1000)) {
+      return {
+        success: false,
+        token: null,
+        error: "Too many attempts. Try again in a few minutes.",
+      };
+    }
+
     const passkeyBuf = Buffer.from(passkey || "");
     const secretBuf = Buffer.from(secret);
     const matches =
@@ -229,13 +303,13 @@ export const adminGetSignedUploadUrlServer = createServerFn({ method: "POST" })
     if (!verifyAdminToken(data.authToken)) {
       throw new Error("Unauthorized: Invalid administrative credentials");
     }
-    if (!isValidStoragePath(data.filePath)) {
-      throw new Error("Invalid file path");
+    if (!isValidStoragePath(data.filePath) || !isAllowedUploadName(data.filePath)) {
+      throw new Error("Unsupported file type.");
     }
     const adminSupabase = getAdminClient();
     const { data: uploadData, error } = await adminSupabase.storage
       .from("resources")
-      .createSignedUploadUrl(data.filePath, { upsert: true });
+      .createSignedUploadUrl(data.filePath, { upsert: false });
 
     if (error || !uploadData?.signedUrl) {
       throw new Error(error?.message || "Failed to generate signed upload URL");
@@ -266,6 +340,12 @@ export const adminInsertResourceServer = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     if (!verifyAdminToken(data.authToken)) {
       throw new Error("Unauthorized: Invalid administrative credentials");
+    }
+    if (
+      !isValidStoragePath(data.payload.file_path) ||
+      !isAllowedUploadName(data.payload.file_path)
+    ) {
+      throw new Error("Unsupported file type.");
     }
     const adminSupabase = getAdminClient();
     const p = data.payload;
@@ -337,4 +417,35 @@ export const adminDeleteResourceServer = createServerFn({ method: "POST" })
     }
 
     return { success: true };
+  });
+
+/** Short-lived preview for a Drive file that is not public yet. */
+export const adminCreateDrivePreviewServer = createServerFn({ method: "POST" })
+  .validator((data: { authToken: string; driveFileId: string }) => data)
+  .handler(async ({ data }) => {
+    if (!verifyAdminToken(data.authToken)) {
+      throw new Error("Unauthorized: Invalid administrative credentials");
+    }
+    if (!/^[A-Za-z0-9_-]{10,100}$/.test(data.driveFileId)) {
+      throw new Error("This file could not be opened.");
+    }
+    if (!rateLimit(`admin-preview:${clientAddress()}`, 30, 10 * 60 * 1000)) {
+      throw new Error("Too many preview requests. Try again in a few minutes.");
+    }
+
+    const adminSupabase = getAdminClient();
+    const { data: row, error } = await adminSupabase
+      .from("resources")
+      .select("id")
+      .eq("drive_file_id", data.driveFileId)
+      .limit(1)
+      .maybeSingle();
+
+    if (error || !row) {
+      throw new Error("This file could not be opened.");
+    }
+
+    const preview = createDrivePreviewToken(data.driveFileId);
+    const params = new URLSearchParams({ file: data.driveFileId, preview });
+    return { url: `/api/admin-drive?${params.toString()}` };
   });

@@ -1,5 +1,6 @@
 import "./lib/error-capture";
 
+import { handleAdminDriveRequest } from "./lib/admin-drive.server";
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
 
@@ -47,6 +48,9 @@ function isH3SwallowedErrorBody(body: string): boolean {
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
+      const driveResponse = await handleAdminDriveRequest(request);
+      if (driveResponse) return driveResponse;
+
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
       return await normalizeCatastrophicSsrResponse(response);

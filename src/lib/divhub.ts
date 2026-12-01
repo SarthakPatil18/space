@@ -43,6 +43,28 @@ export const UPLOAD_CATEGORIES: Category[] = [
   "other",
 ];
 
+export const ALLOWED_UPLOAD_EXTENSIONS = [
+  "pdf",
+  "doc",
+  "docx",
+  "ppt",
+  "pptx",
+  "png",
+  "jpg",
+  "jpeg",
+  "webp",
+] as const;
+
+export function isAllowedUploadName(fileName: string): boolean {
+  const extension = fileName.split(".").pop()?.toLowerCase() ?? "";
+  return (ALLOWED_UPLOAD_EXTENSIONS as readonly string[]).includes(extension);
+}
+
+/** Quote a PostgREST filter value so dots and spaces stay inside the value. */
+export function quotePostgrestValue(value: string): string {
+  return `"${value.replace(/"/g, "")}"`;
+}
+
 export function getDrivePreviewUrl(fileId: string): string {
   return `https://drive.google.com/file/d/${encodeURIComponent(fileId)}/preview`;
 }
@@ -173,11 +195,11 @@ export const searchQuery = (term: string) =>
     queryFn: async () => {
       const q = term.trim().slice(0, 100);
       // Sanitize special PostgREST & SQL wildcard characters
-      const sanitized = q.replace(/[%_\\(),]/g, " ").trim();
+      const sanitized = q.replace(/[%_\\(),"]/g, " ").trim();
       if (!sanitized) {
         return { resources: [], subjects: [] };
       }
-      const like = `%${sanitized}%`;
+      const like = quotePostgrestValue(`%${sanitized}%`);
       const category = CATEGORIES.find(
         (c) =>
           c.startsWith(sanitized.toLowerCase()) ||

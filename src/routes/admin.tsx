@@ -21,6 +21,7 @@ import {
   type Category,
   getExamType,
   getExamYear,
+  isAllowedUploadName,
 } from "@/lib/divhub";
 import {
   adminVerifySecretServer,
@@ -127,6 +128,10 @@ function AdminPage() {
       toast.error("Please choose a file to upload.");
       return;
     }
+    if (!isAllowedUploadName(file.name)) {
+      toast.error("Upload a PDF, Word, PowerPoint, or image file.");
+      return;
+    }
 
     setUploading(true);
 
@@ -146,7 +151,7 @@ function AdminPage() {
         .from("resources")
         .uploadToSignedUrl(filePath, uploadSign.token, file, {
           cacheControl: "3600",
-          upsert: true,
+          upsert: false,
           contentType: file.type || "application/octet-stream",
         });
 
@@ -218,6 +223,11 @@ function AdminPage() {
       const rawTitle = f.name.replace(/\.[^/.]+$/, "").replace(/[-_]/g, " ").trim();
       const autoTitle = rawTitle ? rawTitle.charAt(0).toUpperCase() + rawTitle.slice(1) : f.name;
 
+      if (!isAllowedUploadName(f.name)) {
+        errorCount++;
+        continue;
+      }
+
       const sanitizedName = f.name.replace(/[^a-zA-Z0-9._-]/g, "_");
       const filePath = `${subjectCode}/${Date.now()}_${i}_${sanitizedName}`;
 
@@ -230,7 +240,7 @@ function AdminPage() {
           .from("resources")
           .uploadToSignedUrl(filePath, uploadSign.token, f, {
             cacheControl: "3600",
-            upsert: true,
+            upsert: false,
             contentType: f.type || "application/octet-stream",
           });
 

@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { CATEGORIES, CATEGORY_META, getDriveDownloadUrl, getDriveViewUrl } from "@/lib/divhub";
+import { adminCreateDrivePreviewServer } from "@/lib/divhub.server";
 import {
   adminApproveSubmissionServer,
   adminDeleteSubmissionServer,
@@ -78,6 +79,36 @@ export function AdminSubmissions({
     null,
   );
   const [preview, setPreview] = useState<ModalResource>(null);
+
+  async function openPreview(row: SubmissionRow) {
+    if (!row.drive_file_id) return;
+    if (row.status === "approved") {
+      setPreview({
+        id: row.id,
+        title: row.title,
+        drive_file_id: row.drive_file_id,
+        file_size: row.file_size,
+        year: row.academic_year,
+      });
+      return;
+    }
+
+    try {
+      const result = await adminCreateDrivePreviewServer({
+        data: { authToken, driveFileId: row.drive_file_id },
+      });
+      setPreview({
+        id: row.id,
+        title: row.title,
+        file_path: row.file_name,
+        previewUrl: result.url,
+        file_size: row.file_size,
+        year: row.academic_year,
+      });
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not open this file.");
+    }
+  }
 
   useEffect(() => {
     const timer = setTimeout(() => setSearch(searchInput.trim()), 350);
@@ -337,43 +368,39 @@ export function AdminSubmissions({
                         <>
                           <button
                             type="button"
-                            onClick={() =>
-                              setPreview({
-                                id: row.id,
-                                title: row.title,
-                                drive_file_id: row.drive_file_id,
-                                file_size: row.file_size,
-                                year: row.academic_year,
-                              })
-                            }
+                            onClick={() => void openPreview(row)}
                             className="btn-primary-sm px-2.5 py-1 text-[11px]"
                           >
                             <ExternalLink className="size-3" aria-hidden="true" />
                             Preview
                           </button>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              window.open(
-                                row.drive_web_view_link ||
-                                  getDriveViewUrl(row.drive_file_id as string),
-                                "_blank",
-                                "noopener,noreferrer",
-                              )
-                            }
-                            className="btn-ghost-sm px-2 py-1 text-[11px]"
-                          >
-                            Drive
-                          </button>
-                          <a
-                            href={getDriveDownloadUrl(row.drive_file_id)}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="btn-ghost-sm px-2 py-1 text-[11px]"
-                          >
-                            <Download className="size-3" aria-hidden="true" />
-                            Download
-                          </a>
+                          {approved ? (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  window.open(
+                                    row.drive_web_view_link ||
+                                      getDriveViewUrl(row.drive_file_id as string),
+                                    "_blank",
+                                    "noopener,noreferrer",
+                                  )
+                                }
+                                className="btn-ghost-sm px-2 py-1 text-[11px]"
+                              >
+                                Drive
+                              </button>
+                              <a
+                                href={getDriveDownloadUrl(row.drive_file_id)}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="btn-ghost-sm px-2 py-1 text-[11px]"
+                              >
+                                <Download className="size-3" aria-hidden="true" />
+                                Download
+                              </a>
+                            </>
+                          ) : null}
                         </>
                       ) : null}
 

@@ -304,6 +304,18 @@ export async function revokePublicPermission(fileId: string): Promise<void> {
   }
 }
 
+/** Reads a private Drive file with the service account. The file is not shared. */
+export async function readDriveFile(fileId: string): Promise<Response> {
+  if (!/^[A-Za-z0-9_-]{10,100}$/.test(fileId)) {
+    throw new DriveError("Could not open this file.");
+  }
+  const token = await getAccessToken();
+  return fetch(
+    `${DRIVE_API}/files/${encodeURIComponent(fileId)}?alt=media&supportsAllDrives=true`,
+    { headers: { authorization: `Bearer ${token}` } },
+  );
+}
+
 export async function deleteDriveFile(fileId: string): Promise<void> {
   const response = await driveFetch(
     `${DRIVE_API}/files/${encodeURIComponent(fileId)}?supportsAllDrives=true`,

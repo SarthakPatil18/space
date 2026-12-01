@@ -1,9 +1,9 @@
 import crypto from "node:crypto";
 import { createServerFn } from "@tanstack/react-start";
-import { getRequestIP } from "@tanstack/react-start/server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { verifyAdminToken } from "./divhub.server";
-import type { Category } from "./divhub";
+import { quotePostgrestValue, type Category } from "./divhub";
+import { clientAddress, rateLimit } from "./request-guard.server";
 import {
   DriveError,
   createResumableSession,
@@ -59,7 +59,6 @@ const UPLOAD_RATE_LIMIT_PER_HOUR = envInt("UPLOAD_RATE_LIMIT_PER_HOUR", 10, 1, 1
 const MAX_FILE_BYTES = MAX_FILE_SIZE_MB * 1024 * 1024;
 
 const INTENT_TTL_MS = 30 * 60 * 1000;
-const rateBuckets = new Map<string, number[]>();
 
 function getSigningSecret(): string | undefined {
   const secret =
@@ -103,36 +102,6 @@ function verifyIntent(token: string): UploadIntentPayload | null {
   } catch {
     return null;
   }
-}
-
-function getClientKey(): string {
-  try {
-    const ip = getRequestIP({ xForwardedFor: true });
-    return ip || "unknown";
-  } catch {
-    return "unknown";
-  }
-}
-
-function checkRateLimit(key: string): boolean {
-  const now = Date.now();
-  const windowStart = now - 60 * 60 * 1000;
-
-  const bucket = (rateBuckets.get(key) ?? []).filter((ts) => ts > windowStart);
-  if (bucket.length >= UPLOAD_RATE_LIMIT_PER_HOUR) {
-    rateBuckets.set(key, bucket);
-    return false;
-  }
-
-  bucket.push(now);
-  rateBuckets.set(key, bucket);
-
-  if (rateBuckets.size > 5000) {
-    for (const [entry, timestamps] of rateBuckets) {
-      if (timestamps.every((ts) => ts <= windowStart)) rateBuckets.delete(entry);
-    }
-  }
-  return true;
 }
 
 function sanitizeFileName(raw: string): string | null {
@@ -237,7 +206,7 @@ export const createSubmissionSessionServer = createServerFn({ method: "POST" })
       return { ok: false as const, error: "Submission could not be processed." };
     }
 
-    if (!checkRateLimit(getClientKey())) {
+    if (!rateLimit(`upload:${clientAddress()}`, UPLOAD_RATE_LIMIT_PER_HOUR, 60 * 60 * 1000)) {
       return {
         ok: false as const,
         error: "Too many uploads from this connection. Please try again in an hour.",
@@ -393,8 +362,6 @@ export const completeSubmissionServer = createServerFn({ method: "POST" })
         };
       }
 
-      await shareDriveFile(data.driveFileId);
-
       const { data: inserted, error } = await supabaseAdmin
         .from("resources")
         .insert({
@@ -505,8 +472,9 @@ export const adminListSubmissionsServer = createServerFn({ method: "POST" })
     if (search) {
       const sanitized = search.replace(/[^\p{L}\p{N}\s.-]/gu, " ").trim();
       if (sanitized) {
+        const like = quotePostgrestValue(`%${sanitized}%`);
         query = query.or(
-          `title.ilike.%${sanitized}%,contributor_name.ilike.%${sanitized}%,file_name.ilike.%${sanitized}%`,
+          `title.ilike.${like},contributor_name.ilike.${like},file_name.ilike.${like}`,
         );
       }
     }
