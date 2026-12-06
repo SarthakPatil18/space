@@ -58,10 +58,6 @@ export function SearchBox({
             Search notes, files, PYQs and syllabus
           </label>
           <div className="relative">
-            <Search
-              className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-mute"
-              aria-hidden="true"
-            />
             <input
               id="divhub-search"
               name="q"
@@ -77,7 +73,7 @@ export function SearchBox({
                 if (e.key === "Escape") setIsOpen(false);
               }}
               placeholder="Search subjects, notes, linear algebra, PYQs..."
-              className={`w-full rounded-xl border border-hairline bg-card pl-10 pr-24 text-ink placeholder:text-mute focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all ${
+              className={`w-full rounded-xl border border-hairline bg-card pl-4 pr-20 text-ink placeholder:text-mute focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all ${
                 large ? "h-12 text-[15px]" : "h-10 text-sm"
               }`}
             />
@@ -86,7 +82,7 @@ export function SearchBox({
               <button
                 type="button"
                 onClick={handleClear}
-                className="absolute right-20 top-1/2 -translate-y-1/2 rounded-full p-1 text-mute hover:text-ink transition-colors"
+                className="absolute right-12 top-1/2 -translate-y-1/2 rounded-full p-1 text-mute hover:text-ink transition-colors"
                 aria-label="Clear search query"
               >
                 <X className="size-3.5" />
@@ -95,9 +91,10 @@ export function SearchBox({
 
             <button
               type="submit"
-              className="absolute right-1.5 top-1/2 h-8 -translate-y-1/2 rounded-lg bg-primary px-3 text-xs sm:text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90"
+              aria-label="Search"
+              className="absolute right-1.5 top-1/2 inline-flex size-8 -translate-y-1/2 items-center justify-center rounded-lg bg-primary text-primary-foreground transition-opacity hover:opacity-90"
             >
-              Search
+              <Search className="size-4" aria-hidden="true" />
             </button>
           </div>
         </form>

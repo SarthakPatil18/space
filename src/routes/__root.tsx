@@ -13,6 +13,7 @@ import { Analytics } from "@vercel/analytics/react";
 import { SpeedInsights } from "@vercel/speed-insights/react";
 import { Toaster } from "sonner";
 import { CommandPalette } from "@/components/divhub/command-palette";
+import { getThemeScript, ThemeTransitionProvider } from "@/components/transitions/theme-transition";
 
 import appCss from "../styles.css?url";
 
@@ -117,7 +118,7 @@ function RootShell({ children }: { children: ReactNode }) {
       <head>
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{var t=localStorage.getItem("theme");if(t==="dark"){document.documentElement.classList.add("dark");}else{document.documentElement.classList.remove("dark");}}catch(e){}})();`,
+            __html: getThemeScript("theme", "light"),
           }}
         />
         <HeadContent />
@@ -135,12 +136,14 @@ function RootComponent() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-      <Outlet />
-      <CommandPalette />
-      <Toaster position="bottom-center" />
-      <Analytics />
-      <SpeedInsights />
+      <ThemeTransitionProvider defaultTheme="light" transition="circle-reveal" duration={650}>
+        {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
+        <Outlet />
+        <CommandPalette />
+        <Toaster position="bottom-center" />
+        <Analytics />
+        <SpeedInsights />
+      </ThemeTransitionProvider>
     </QueryClientProvider>
   );
 }

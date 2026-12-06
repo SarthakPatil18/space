@@ -1,15 +1,15 @@
 import { Link } from "@tanstack/react-router";
-import { ThemeToggle } from "./theme-toggle";
+import { Search } from "lucide-react";
+import { ThemeMorphButton } from "@/components/transitions/theme-morph-button";
 import { Logo } from "./logo";
 
 const navLinks = [
   { to: "/", label: "Home" },
   { to: "/subjects", label: "Subjects" },
-  { to: "/search", label: "Search" },
   { to: "/library", label: "Library" },
   { to: "/whats-new", label: "New" },
   { to: "/contribute", label: "Contribute" },
-];
+] as const;
 
 export function SiteHeader() {
   return (
@@ -22,23 +22,36 @@ export function SiteHeader() {
           <Logo className="h-6 sm:h-8 md:h-10 w-auto text-ink" />
         </Link>
 
-        <nav aria-label="Main" className="flex items-center gap-1 sm:gap-2">
-          {navLinks.map((link) => (
+        <div className="flex min-w-0 flex-1 items-center justify-end gap-1">
+          <nav
+            aria-label="Main"
+            className="no-scrollbar flex min-w-0 items-center gap-1 overflow-x-auto sm:gap-2"
+          >
+            {navLinks.map((link) => (
+              <Link
+                key={link.to}
+                to={link.to}
+                activeOptions={{ exact: link.to === "/" }}
+                className={`shrink-0 rounded-full px-2 py-1 text-[11px] font-medium text-body transition-colors hover:bg-hairline-soft hover:text-ink data-[status=active]:text-ink sm:px-3.5 sm:py-1.5 sm:text-sm ${
+                  link.to === "/" ? "hidden sm:inline-flex" : ""
+                }`}
+              >
+                {link.label}
+              </Link>
+            ))}
+          </nav>
+          <div className="flex shrink-0 items-center border-l border-hairline pl-1 sm:pl-2">
             <Link
-              key={link.to}
-              to={link.to}
-              activeOptions={{ exact: link.to === "/" }}
-              className={`rounded-full px-2 sm:px-3.5 py-1 sm:py-1.5 text-[11px] sm:text-sm font-medium text-body transition-colors hover:bg-hairline-soft hover:text-ink data-[status=active]:text-ink ${
-                link.to === "/" ? "hidden sm:inline-flex" : ""
-              }`}
+              to="/search"
+              aria-label="Search"
+              title="Search"
+              className="inline-flex size-9 items-center justify-center rounded-full text-mute transition-colors hover:bg-hairline-soft hover:text-ink data-[status=active]:text-ink"
             >
-              {link.label}
+              <Search className="size-4" aria-hidden="true" />
             </Link>
-          ))}
-          <div className="ml-1 border-l border-hairline pl-2 sm:pl-3">
-            <ThemeToggle />
+            <ThemeMorphButton className="rounded-full text-mute hover:bg-hairline-soft hover:text-ink" />
           </div>
-        </nav>
+        </div>
       </div>
     </header>
   );

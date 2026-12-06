@@ -18,5 +18,7 @@
     "lib": "@/lib",
     "hooks": "@/hooks"
   },
-  "registries": {}
+  "registries": {
+    "@transition-kit": "https://transition-kit.space/r/{name}.json"
+  }
 }
