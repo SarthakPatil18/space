@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   ChevronLeft,
   ChevronRight,
+  Focus,
   List,
   Loader2,
   Maximize2,
@@ -41,10 +42,14 @@ function loadPdfjs(): Promise<PdfModule> {
 export function PdfDocument({
   url,
   resourceId,
+  focus,
+  onToggleFocus,
   onFallback,
 }: {
   url: string;
   resourceId: string;
+  focus: boolean;
+  onToggleFocus: () => void;
   onFallback: (message: string) => void;
 }) {
   const frameRef = useRef<HTMLDivElement>(null);
@@ -393,6 +398,15 @@ export function PdfDocument({
             <List className="size-4" />
           </button>
         ) : null}
+        <button
+          type="button"
+          className="btn-ghost-sm size-8 justify-center px-0"
+          aria-pressed={focus}
+          aria-label={focus ? "Exit focus mode" : "Focus mode"}
+          onClick={onToggleFocus}
+        >
+          <Focus className="size-4" />
+        </button>
         <button
           type="button"
           className="btn-ghost-sm size-8 justify-center px-0"

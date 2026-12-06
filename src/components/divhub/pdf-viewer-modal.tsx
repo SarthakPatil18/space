@@ -5,6 +5,7 @@ import {
   X,
   AlertCircle,
   FileText,
+  Focus,
   Image as ImageIcon,
   Presentation,
 } from "lucide-react";
@@ -44,9 +45,11 @@ function isMobileUser(): boolean {
 export function PdfViewerModal({
   resource,
   onClose,
+  initialFocus = false,
 }: {
   resource: ModalResource;
   onClose: () => void;
+  initialFocus?: boolean;
 }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -54,6 +57,7 @@ export function PdfViewerModal({
   const [downloading, setDownloading] = useState(false);
   const [isMobile, setIsMobile] = useState<boolean>(() => isMobileUser());
   const [pdfFallback, setPdfFallback] = useState(false);
+  const [focus, setFocus] = useState(initialFocus);
 
   const fileType = resource ? getFileType(resource.file_path || resource.title) : "pdf";
   const usePdfReader =
@@ -101,18 +105,29 @@ export function PdfViewerModal({
   useEffect(() => {
     if (!resource) return;
     recordView(resource.id);
+    setFocus(initialFocus);
     setPdfFallback(false);
-  }, [resource]);
+  }, [initialFocus, resource]);
 
   // Lock background scroll & handle Escape key
   useEffect(() => {
     if (!resource) return;
 
     document.body.style.overflow = "hidden";
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        onClose();
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      const target = event.target;
+      if (
+        target instanceof HTMLElement &&
+        (target.tagName === "INPUT" || target.tagName === "TEXTAREA")
+      ) {
+        return;
       }
+      if (focus) {
+        setFocus(false);
+        return;
+      }
+      onClose();
     };
     window.addEventListener("keydown", handleKeyDown);
 
@@ -120,7 +135,7 @@ export function PdfViewerModal({
       document.body.style.overflow = "";
       window.removeEventListener("keydown", handleKeyDown);
     };
-  }, [resource, onClose]);
+  }, [focus, onClose, resource]);
 
   // Fetch signed URL / public URL dynamically
   useEffect(() => {
@@ -188,22 +203,41 @@ export function PdfViewerModal({
         onClick={(e) => e.stopPropagation()}
       >
         {/* Modal Header */}
-        <div className="flex items-center justify-between border-b border-hairline px-3 py-2.5 sm:px-6 sm:py-3 bg-background shrink-0 gap-2">
-          <div className="min-w-0 flex-1 pr-1">
-            <h2 className="truncate text-sm sm:text-base font-semibold text-ink flex items-center gap-2">
-              {fileType === "image" ? (
-                <ImageIcon className="size-4 sm:size-5 text-primary shrink-0" />
-              ) : fileType === "ppt" ? (
-                <Presentation className="size-4 sm:size-5 text-primary shrink-0" />
-              ) : (
-                <FileText className="size-4 sm:size-5 text-primary shrink-0" />
-              )}
-              <span className="truncate">{resource.title}</span>
-            </h2>
-          </div>
+        <div
+          className={`flex shrink-0 items-center justify-between gap-2 border-b border-hairline bg-background px-3 sm:px-6 ${
+            focus ? "py-1.5" : "py-2.5 sm:py-3"
+          }`}
+        >
+          {focus ? (
+            <p className="min-w-0 flex-1 truncate text-sm font-medium text-ink">{resource.title}</p>
+          ) : (
+            <div className="min-w-0 flex-1 pr-1">
+              <h2 className="truncate text-sm sm:text-base font-semibold text-ink flex items-center gap-2">
+                {fileType === "image" ? (
+                  <ImageIcon className="size-4 sm:size-5 text-primary shrink-0" />
+                ) : fileType === "ppt" ? (
+                  <Presentation className="size-4 sm:size-5 text-primary shrink-0" />
+                ) : (
+                  <FileText className="size-4 sm:size-5 text-primary shrink-0" />
+                )}
+                <span className="truncate">{resource.title}</span>
+              </h2>
+            </div>
+          )}
 
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <SaveButton resourceId={resource.id} />
+            {!usePdfReader ? (
+              <button
+                type="button"
+                onClick={() => setFocus((value) => !value)}
+                className="inline-flex size-8 items-center justify-center rounded-lg border border-hairline bg-card text-ink hover:bg-hairline-soft sm:size-9"
+                aria-pressed={focus}
+                aria-label={focus ? "Exit focus mode" : "Focus mode"}
+              >
+                <Focus className="size-4" />
+              </button>
+            ) : null}
             {url ? (
               <button
                 type="button"
@@ -221,6 +255,15 @@ export function PdfViewerModal({
                 <span className="hidden sm:inline">
                   {downloading ? "Downloading..." : "Download"}
                 </span>
+              </button>
+            ) : null}
+            {focus ? (
+              <button
+                type="button"
+                className="btn-ghost-sm h-8 sm:h-9"
+                onClick={() => setFocus(false)}
+              >
+                Exit focus
               </button>
             ) : null}
             <button
@@ -254,6 +297,8 @@ export function PdfViewerModal({
             <PdfDocument
               url={url}
               resourceId={resource.id}
+              focus={focus}
+              onToggleFocus={() => setFocus((value) => !value)}
               onFallback={handlePdfFallback}
             />
           ) : url ? (
