@@ -372,6 +372,21 @@ export const resourcesByIdsQuery = (ids: string[]) =>
     },
   });
 
+/** Public catalog, newest activity first. The public read policy is the approval gate. */
+export const activityQuery = () =>
+  queryOptions({
+    queryKey: ["resources", "activity"],
+    staleTime: 60 * 1000,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("resources")
+        .select("*, subjects(id, name, code)")
+        .order("updated_at", { ascending: false })
+        .limit(100);
+      return unwrap(data, error);
+    },
+  });
+
 export function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString(undefined, {
     day: "numeric",

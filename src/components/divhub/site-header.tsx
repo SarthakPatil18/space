@@ -7,6 +7,7 @@ const navLinks = [
   { to: "/subjects", label: "Subjects" },
   { to: "/search", label: "Search" },
   { to: "/library", label: "Library" },
+  { to: "/whats-new", label: "New" },
   { to: "/contribute", label: "Contribute" },
 ];
 
@@ -63,6 +64,9 @@ export function SiteFooter() {
           </a>
           <Link to="/library" className="text-mute hover:text-ink transition-colors">
             My Library
+          </Link>
+          <Link to="/whats-new" className="text-mute hover:text-ink transition-colors">
+            What's new
           </Link>
           <Link to="/contribute" className="text-mute hover:text-ink transition-colors">
             Contribute

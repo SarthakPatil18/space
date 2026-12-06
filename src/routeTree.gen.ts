@@ -16,6 +16,7 @@ import { Route as LibraryRouteImport } from './routes/library'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as SearchRouteImport } from './routes/search'
 import { Route as TermsRouteImport } from './routes/terms'
+import { Route as WhatsNewRouteImport } from './routes/whats-new'
 import { Route as SubjectsIndexRouteImport } from './routes/subjects/index'
 import { Route as SubjectsSubjectIdIndexRouteImport } from './routes/subjects/$subjectId/index'
 import { Route as SubjectsSubjectIdCategoryRouteImport } from './routes/subjects/$subjectId/$category'
@@ -55,6 +56,11 @@ const TermsRoute = TermsRouteImport.update({
   path: '/terms',
   getParentRoute: () => rootRouteImport,
 } as any)
+const WhatsNewRoute = WhatsNewRouteImport.update({
+  id: '/whats-new',
+  path: '/whats-new',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SubjectsIndexRoute = SubjectsIndexRouteImport.update({
   id: '/subjects/',
   path: '/subjects/',
@@ -80,6 +86,7 @@ export interface FileRoutesByFullPath {
   '/privacy': typeof PrivacyRoute
   '/search': typeof SearchRoute
   '/terms': typeof TermsRoute
+  '/whats-new': typeof WhatsNewRoute
   '/subjects/': typeof SubjectsIndexRoute
   '/subjects/$subjectId/$category': typeof SubjectsSubjectIdCategoryRoute
   '/subjects/$subjectId/': typeof SubjectsSubjectIdIndexRoute
@@ -92,6 +99,7 @@ export interface FileRoutesByTo {
   '/privacy': typeof PrivacyRoute
   '/search': typeof SearchRoute
   '/terms': typeof TermsRoute
+  '/whats-new': typeof WhatsNewRoute
   '/subjects': typeof SubjectsIndexRoute
   '/subjects/$subjectId/$category': typeof SubjectsSubjectIdCategoryRoute
   '/subjects/$subjectId': typeof SubjectsSubjectIdIndexRoute
@@ -105,6 +113,7 @@ export interface FileRoutesById {
   '/privacy': typeof PrivacyRoute
   '/search': typeof SearchRoute
   '/terms': typeof TermsRoute
+  '/whats-new': typeof WhatsNewRoute
   '/subjects/': typeof SubjectsIndexRoute
   '/subjects/$subjectId/$category': typeof SubjectsSubjectIdCategoryRoute
   '/subjects/$subjectId/': typeof SubjectsSubjectIdIndexRoute
@@ -119,6 +128,7 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/search'
     | '/terms'
+    | '/whats-new'
     | '/subjects/'
     | '/subjects/$subjectId/$category'
     | '/subjects/$subjectId/'
@@ -131,6 +141,7 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/search'
     | '/terms'
+    | '/whats-new'
     | '/subjects'
     | '/subjects/$subjectId/$category'
     | '/subjects/$subjectId'
@@ -143,6 +154,7 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/search'
     | '/terms'
+    | '/whats-new'
     | '/subjects/'
     | '/subjects/$subjectId/$category'
     | '/subjects/$subjectId/'
@@ -156,6 +168,7 @@ export interface RootRouteChildren {
   PrivacyRoute: typeof PrivacyRoute
   SearchRoute: typeof SearchRoute
   TermsRoute: typeof TermsRoute
+  WhatsNewRoute: typeof WhatsNewRoute
   SubjectsIndexRoute: typeof SubjectsIndexRoute
   SubjectsSubjectIdCategoryRoute: typeof SubjectsSubjectIdCategoryRoute
   SubjectsSubjectIdIndexRoute: typeof SubjectsSubjectIdIndexRoute
@@ -212,6 +225,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TermsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/whats-new': {
+      id: '/whats-new'
+      path: '/whats-new'
+      fullPath: '/whats-new'
+      preLoaderRoute: typeof WhatsNewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/subjects/': {
       id: '/subjects/'
       path: '/subjects'
@@ -244,6 +264,7 @@ const rootRouteChildren: RootRouteChildren = {
   PrivacyRoute: PrivacyRoute,
   SearchRoute: SearchRoute,
   TermsRoute: TermsRoute,
+  WhatsNewRoute: WhatsNewRoute,
   SubjectsIndexRoute: SubjectsIndexRoute,
   SubjectsSubjectIdCategoryRoute: SubjectsSubjectIdCategoryRoute,
   SubjectsSubjectIdIndexRoute: SubjectsSubjectIdIndexRoute,
