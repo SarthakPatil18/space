@@ -15,6 +15,7 @@ import {
 } from "@/lib/divhub";
 import { FileIcon } from "./ui-bits";
 import { PdfViewerModal, type ModalResource } from "./pdf-viewer-modal";
+import { SaveButton } from "./save-button";
 
 export type ResourceWithSubject = Resource & {
   subjects?: { id: string; name: string; code: string; color?: string | null } | null;
@@ -135,6 +136,7 @@ export function ResourceRow({
         </div>
 
         <div className="flex shrink-0 items-center gap-2">
+          <SaveButton resourceId={resource.id} />
           <button
             type="button"
             onClick={() => setActiveModalResource(resource)}

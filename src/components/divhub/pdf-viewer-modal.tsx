@@ -10,6 +10,8 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { getDriveDownloadUrl, getDrivePreviewUrl, resolveResourceUrl } from "@/lib/divhub";
+import { recordView } from "@/lib/library";
+import { SaveButton } from "./save-button";
 
 export type ModalResource = {
   id: string;
@@ -86,6 +88,11 @@ export function PdfViewerModal({
       setDownloading(false);
     }
   }
+
+  useEffect(() => {
+    if (!resource) return;
+    recordView(resource.id);
+  }, [resource]);
 
   // Lock background scroll & handle Escape key
   useEffect(() => {
@@ -186,6 +193,7 @@ export function PdfViewerModal({
           </div>
 
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <SaveButton resourceId={resource.id} />
             {url ? (
               <button
                 type="button"

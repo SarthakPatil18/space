@@ -358,6 +358,20 @@ export function getUnit(
   return value;
 }
 
+export const resourcesByIdsQuery = (ids: string[]) =>
+  queryOptions({
+    queryKey: ["resources", "ids", [...ids].sort().join(",")],
+    enabled: ids.length > 0,
+    staleTime: 60 * 1000,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("resources")
+        .select("*, subjects(id, name, code)")
+        .in("id", ids);
+      return unwrap(data, error);
+    },
+  });
+
 export function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString(undefined, {
     day: "numeric",

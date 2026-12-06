@@ -13,6 +13,7 @@ import {
   prefetchResourceUrl,
 } from "@/lib/divhub";
 import { PdfViewerModal, type ModalResource } from "./pdf-viewer-modal";
+import { SaveButton } from "./save-button";
 import type { ResourceWithSubject } from "./resource-row";
 
 export function ResourceCard({
@@ -118,6 +119,7 @@ export function ResourceCard({
                 {CATEGORY_META[resource.category]?.label ?? resource.category}
               </span>
             ) : null}
+            <SaveButton resourceId={resource.id} className="size-7 shrink-0" />
           </div>
 
           {/* Subject Link (if enabled) */}
