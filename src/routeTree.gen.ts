@@ -17,6 +17,7 @@ import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as SearchRouteImport } from './routes/search'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as WhatsNewRouteImport } from './routes/whats-new'
+import { Route as ResourcesResourceIdRouteImport } from './routes/resources/$resourceId'
 import { Route as SubjectsIndexRouteImport } from './routes/subjects/index'
 import { Route as SubjectsSubjectIdIndexRouteImport } from './routes/subjects/$subjectId/index'
 import { Route as SubjectsSubjectIdCategoryRouteImport } from './routes/subjects/$subjectId/$category'
@@ -61,6 +62,11 @@ const WhatsNewRoute = WhatsNewRouteImport.update({
   path: '/whats-new',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ResourcesResourceIdRoute = ResourcesResourceIdRouteImport.update({
+  id: '/resources/$resourceId',
+  path: '/resources/$resourceId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SubjectsIndexRoute = SubjectsIndexRouteImport.update({
   id: '/subjects/',
   path: '/subjects/',
@@ -87,6 +93,7 @@ export interface FileRoutesByFullPath {
   '/search': typeof SearchRoute
   '/terms': typeof TermsRoute
   '/whats-new': typeof WhatsNewRoute
+  '/resources/$resourceId': typeof ResourcesResourceIdRoute
   '/subjects/': typeof SubjectsIndexRoute
   '/subjects/$subjectId/$category': typeof SubjectsSubjectIdCategoryRoute
   '/subjects/$subjectId/': typeof SubjectsSubjectIdIndexRoute
@@ -100,6 +107,7 @@ export interface FileRoutesByTo {
   '/search': typeof SearchRoute
   '/terms': typeof TermsRoute
   '/whats-new': typeof WhatsNewRoute
+  '/resources/$resourceId': typeof ResourcesResourceIdRoute
   '/subjects': typeof SubjectsIndexRoute
   '/subjects/$subjectId/$category': typeof SubjectsSubjectIdCategoryRoute
   '/subjects/$subjectId': typeof SubjectsSubjectIdIndexRoute
@@ -114,6 +122,7 @@ export interface FileRoutesById {
   '/search': typeof SearchRoute
   '/terms': typeof TermsRoute
   '/whats-new': typeof WhatsNewRoute
+  '/resources/$resourceId': typeof ResourcesResourceIdRoute
   '/subjects/': typeof SubjectsIndexRoute
   '/subjects/$subjectId/$category': typeof SubjectsSubjectIdCategoryRoute
   '/subjects/$subjectId/': typeof SubjectsSubjectIdIndexRoute
@@ -129,6 +138,7 @@ export interface FileRouteTypes {
     | '/search'
     | '/terms'
     | '/whats-new'
+    | '/resources/$resourceId'
     | '/subjects/'
     | '/subjects/$subjectId/$category'
     | '/subjects/$subjectId/'
@@ -142,6 +152,7 @@ export interface FileRouteTypes {
     | '/search'
     | '/terms'
     | '/whats-new'
+    | '/resources/$resourceId'
     | '/subjects'
     | '/subjects/$subjectId/$category'
     | '/subjects/$subjectId'
@@ -155,6 +166,7 @@ export interface FileRouteTypes {
     | '/search'
     | '/terms'
     | '/whats-new'
+    | '/resources/$resourceId'
     | '/subjects/'
     | '/subjects/$subjectId/$category'
     | '/subjects/$subjectId/'
@@ -169,6 +181,7 @@ export interface RootRouteChildren {
   SearchRoute: typeof SearchRoute
   TermsRoute: typeof TermsRoute
   WhatsNewRoute: typeof WhatsNewRoute
+  ResourcesResourceIdRoute: typeof ResourcesResourceIdRoute
   SubjectsIndexRoute: typeof SubjectsIndexRoute
   SubjectsSubjectIdCategoryRoute: typeof SubjectsSubjectIdCategoryRoute
   SubjectsSubjectIdIndexRoute: typeof SubjectsSubjectIdIndexRoute
@@ -232,6 +245,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WhatsNewRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/resources/$resourceId': {
+      id: '/resources/$resourceId'
+      path: '/resources/$resourceId'
+      fullPath: '/resources/$resourceId'
+      preLoaderRoute: typeof ResourcesResourceIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/subjects/': {
       id: '/subjects/'
       path: '/subjects'
@@ -265,6 +285,7 @@ const rootRouteChildren: RootRouteChildren = {
   SearchRoute: SearchRoute,
   TermsRoute: TermsRoute,
   WhatsNewRoute: WhatsNewRoute,
+  ResourcesResourceIdRoute: ResourcesResourceIdRoute,
   SubjectsIndexRoute: SubjectsIndexRoute,
   SubjectsSubjectIdCategoryRoute: SubjectsSubjectIdCategoryRoute,
   SubjectsSubjectIdIndexRoute: SubjectsSubjectIdIndexRoute,

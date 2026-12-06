@@ -1,19 +1,20 @@
 import { useCallback, useEffect, useState } from "react";
 import {
-  Download,
-  Loader2,
-  X,
   AlertCircle,
+  Download,
   FileText,
   Focus,
   Image as ImageIcon,
+  Loader2,
   Presentation,
+  X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { getDriveDownloadUrl, getDrivePreviewUrl, resolveResourceUrl } from "@/lib/divhub";
 import { recordView } from "@/lib/library";
 import { PdfDocument } from "./pdf-document";
 import { SaveButton } from "./save-button";
+import { ShareActions } from "./share-panel";
 
 export type ModalResource = {
   id: string;
@@ -56,8 +57,8 @@ export function PdfViewerModal({
   const [url, setUrl] = useState<string | null>(null);
   const [downloading, setDownloading] = useState(false);
   const [isMobile, setIsMobile] = useState<boolean>(() => isMobileUser());
-  const [pdfFallback, setPdfFallback] = useState(false);
   const [focus, setFocus] = useState(initialFocus);
+  const [pdfFallback, setPdfFallback] = useState(false);
 
   const fileType = resource ? getFileType(resource.file_path || resource.title) : "pdf";
   const usePdfReader =
@@ -95,8 +96,10 @@ export function PdfViewerModal({
         : `${resource.title}.${ext}`;
       a.click();
       URL.revokeObjectURL(blobUrl);
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not download this file.");
+    } catch (downloadError) {
+      toast.error(
+        downloadError instanceof Error ? downloadError.message : "Could not download this file.",
+      );
     } finally {
       setDownloading(false);
     }
@@ -109,7 +112,6 @@ export function PdfViewerModal({
     setPdfFallback(false);
   }, [initialFocus, resource]);
 
-  // Lock background scroll & handle Escape key
   useEffect(() => {
     if (!resource) return;
 
@@ -137,7 +139,6 @@ export function PdfViewerModal({
     };
   }, [focus, onClose, resource]);
 
-  // Fetch signed URL / public URL dynamically
   useEffect(() => {
     if (!resource) {
       setUrl(null);
@@ -199,34 +200,34 @@ export function PdfViewerModal({
       onClick={onClose}
     >
       <div
-        className="relative flex h-[100dvh] w-screen flex-col bg-card overflow-hidden pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)]"
-        onClick={(e) => e.stopPropagation()}
+        className="relative flex h-[100dvh] w-screen flex-col overflow-hidden bg-card pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)]"
+        onClick={(event) => event.stopPropagation()}
       >
-        {/* Modal Header */}
         <div
-          className={`flex shrink-0 items-center justify-between gap-2 border-b border-hairline bg-background px-3 sm:px-6 ${
-            focus ? "py-1.5" : "py-2.5 sm:py-3"
+          className={`flex shrink-0 items-center justify-between gap-2 border-b border-hairline bg-background px-3 py-2.5 sm:px-6 sm:py-3 ${
+            focus ? "py-1.5" : ""
           }`}
         >
           {focus ? (
             <p className="min-w-0 flex-1 truncate text-sm font-medium text-ink">{resource.title}</p>
           ) : (
             <div className="min-w-0 flex-1 pr-1">
-              <h2 className="truncate text-sm sm:text-base font-semibold text-ink flex items-center gap-2">
+              <h2 className="flex items-center gap-2 truncate text-sm font-semibold text-ink sm:text-base">
                 {fileType === "image" ? (
-                  <ImageIcon className="size-4 sm:size-5 text-primary shrink-0" />
+                  <ImageIcon className="size-4 shrink-0 text-primary sm:size-5" />
                 ) : fileType === "ppt" ? (
-                  <Presentation className="size-4 sm:size-5 text-primary shrink-0" />
+                  <Presentation className="size-4 shrink-0 text-primary sm:size-5" />
                 ) : (
-                  <FileText className="size-4 sm:size-5 text-primary shrink-0" />
+                  <FileText className="size-4 shrink-0 text-primary sm:size-5" />
                 )}
                 <span className="truncate">{resource.title}</span>
               </h2>
             </div>
           )}
 
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             <SaveButton resourceId={resource.id} />
+            <ShareActions resourceId={resource.id} title={resource.title} />
             {!usePdfReader ? (
               <button
                 type="button"
@@ -241,14 +242,14 @@ export function PdfViewerModal({
             {url ? (
               <button
                 type="button"
-                onClick={handleDownload}
+                onClick={() => void handleDownload()}
                 disabled={downloading}
-                className="btn-primary-sm h-8 sm:h-9 px-2.5 sm:px-3 text-xs sm:text-sm inline-flex items-center gap-1.5"
+                className="btn-primary-sm inline-flex h-8 items-center gap-1.5 px-2.5 text-xs sm:h-9 sm:px-3 sm:text-sm"
                 title="Download file"
                 aria-label="Download file"
               >
                 {downloading ? (
-                  <Loader2 className="size-3.5 sm:size-4 animate-spin" />
+                  <Loader2 className="size-3.5 animate-spin sm:size-4" />
                 ) : (
                   <Download className="size-3.5 sm:size-4" />
                 )}
@@ -269,28 +270,27 @@ export function PdfViewerModal({
             <button
               type="button"
               onClick={onClose}
-              className="flex size-8 sm:size-9 items-center justify-center rounded-lg text-mute hover:bg-hairline-soft hover:text-ink transition-colors cursor-pointer"
-              aria-label="Close Preview"
+              className="flex size-8 cursor-pointer items-center justify-center rounded-lg text-mute transition-colors hover:bg-hairline-soft hover:text-ink sm:size-9"
+              aria-label="Close preview"
             >
               <X className="size-5" />
             </button>
           </div>
         </div>
 
-        {/* Modal Body Container */}
-        <div className="relative flex-1 bg-black/5 dark:bg-black/40 w-full h-full overflow-hidden flex flex-col items-center justify-center p-0 sm:p-2 overscroll-contain">
+        <div className="relative flex h-full w-full flex-1 flex-col items-center justify-center overflow-hidden bg-black/5 p-0 dark:bg-black/40 sm:p-0">
           {loading ? (
-            <div className="flex flex-col items-center justify-center p-8 text-center space-y-3">
+            <div className="flex flex-col items-center justify-center space-y-3 p-8 text-center">
               <Loader2 className="size-8 animate-spin text-primary" />
               <p className="text-sm font-medium text-mute">Generating secure preview link...</p>
             </div>
           ) : error ? (
-            <div className="flex flex-col items-center justify-center p-8 text-center max-w-md space-y-3">
+            <div className="flex max-w-md flex-col items-center justify-center space-y-3 p-8 text-center">
               <AlertCircle className="size-10 text-destructive" />
               <h3 className="text-base font-semibold text-ink">Failed to load preview</h3>
               <p className="text-sm text-mute">{error}</p>
               <button type="button" onClick={onClose} className="btn-ghost-sm mt-2">
-                Close Preview
+                Close preview
               </button>
             </div>
           ) : url && usePdfReader ? (
@@ -306,28 +306,28 @@ export function PdfViewerModal({
               <iframe
                 src={url}
                 title={resource.title}
-                className="h-full w-full border-0 rounded-none sm:rounded-lg shadow-xs"
+                className="h-full w-full border-0"
                 allow="autoplay"
               />
             ) : fileType === "image" ? (
-              <div className="flex items-center justify-center h-full w-full overflow-auto p-2">
+              <div className="flex h-full w-full items-center justify-center overflow-auto p-2">
                 <img
                   src={url}
                   alt={resource.title}
-                  className="max-h-full max-w-full object-contain rounded-lg shadow-2xl border border-hairline"
+                  className="max-h-full max-w-full rounded-lg border border-hairline object-contain shadow-2xl"
                 />
               </div>
             ) : fileType === "ppt" ? (
               <iframe
                 src={googleDocsViewerUrl}
                 title={resource.title}
-                className="h-full w-full border-0 rounded-none sm:rounded-lg shadow-xs"
+                className="h-full w-full border-0"
               />
             ) : (
               <iframe
                 src={isMobile ? googleDocsViewerUrl : `${url}#toolbar=1&navpanes=0&zoom=100`}
                 title={resource.title}
-                className="h-full w-full border-0 rounded-none sm:rounded-lg shadow-xs"
+                className="h-full w-full border-0"
               />
             )
           ) : null}

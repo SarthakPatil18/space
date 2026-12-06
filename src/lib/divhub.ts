@@ -358,6 +358,20 @@ export function getUnit(
   return value;
 }
 
+export const resourceQuery = (resourceId: string) =>
+  queryOptions({
+    queryKey: ["resource", resourceId],
+    staleTime: 60 * 1000,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("resources")
+        .select("*, subjects(id, name, code)")
+        .eq("id", resourceId)
+        .maybeSingle();
+      return unwrap(data, error);
+    },
+  });
+
 export const resourcesByIdsQuery = (ids: string[]) =>
   queryOptions({
     queryKey: ["resources", "ids", [...ids].sort().join(",")],
