@@ -11,6 +11,8 @@ import {
 import { type ReactNode } from "react";
 import { Analytics } from "@vercel/analytics/react";
 import { SpeedInsights } from "@vercel/speed-insights/react";
+import { Toaster } from "sonner";
+import { CommandPalette } from "@/components/divhub/command-palette";
 
 import appCss from "../styles.css?url";
 
@@ -135,6 +137,8 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <Outlet />
+      <CommandPalette />
+      <Toaster position="bottom-center" />
       <Analytics />
       <SpeedInsights />
     </QueryClientProvider>
