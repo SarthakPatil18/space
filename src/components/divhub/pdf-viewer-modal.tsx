@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   Download,
   Loader2,
@@ -11,6 +11,7 @@ import {
 import { toast } from "sonner";
 import { getDriveDownloadUrl, getDrivePreviewUrl, resolveResourceUrl } from "@/lib/divhub";
 import { recordView } from "@/lib/library";
+import { PdfDocument } from "./pdf-document";
 import { SaveButton } from "./save-button";
 
 export type ModalResource = {
@@ -52,8 +53,16 @@ export function PdfViewerModal({
   const [url, setUrl] = useState<string | null>(null);
   const [downloading, setDownloading] = useState(false);
   const [isMobile, setIsMobile] = useState<boolean>(() => isMobileUser());
+  const [pdfFallback, setPdfFallback] = useState(false);
 
   const fileType = resource ? getFileType(resource.file_path || resource.title) : "pdf";
+  const usePdfReader =
+    fileType === "pdf" && !resource?.drive_file_id && Boolean(url) && !pdfFallback;
+
+  const handlePdfFallback = useCallback((message: string) => {
+    console.error(message);
+    setPdfFallback(true);
+  }, []);
 
   async function handleDownload() {
     if (!url || !resource) return;
@@ -92,6 +101,7 @@ export function PdfViewerModal({
   useEffect(() => {
     if (!resource) return;
     recordView(resource.id);
+    setPdfFallback(false);
   }, [resource]);
 
   // Lock background scroll & handle Escape key
@@ -240,6 +250,12 @@ export function PdfViewerModal({
                 Close Preview
               </button>
             </div>
+          ) : url && usePdfReader ? (
+            <PdfDocument
+              url={url}
+              resourceId={resource.id}
+              onFallback={handlePdfFallback}
+            />
           ) : url ? (
             resource.drive_file_id ? (
               <iframe
