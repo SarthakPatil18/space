@@ -157,7 +157,9 @@ function isValidYear(value: number): boolean {
 type UploadIntentPayload = {
   v: 1;
   exp: number;
-  folderId: string;
+  storage: "drive" | "bucket";
+  folderId: string | null;
+  path: string | null;
   subjectId: string;
   subjectCode: string;
   category: Category;
@@ -171,8 +173,12 @@ type UploadIntentPayload = {
   contentHash: string;
 };
 
+function isBucketConfigured(): boolean {
+  return Boolean(process.env["SUPABASE_SERVICE_ROLE_KEY"]?.trim());
+}
+
 export const getUploadConfigServer = createServerFn({ method: "GET" }).handler(async () => ({
-  enabled: isDriveConfigured(),
+  enabled: isDriveConfigured() || isBucketConfigured(),
   maxFileSizeMb: MAX_FILE_SIZE_MB,
   maxFiles: MAX_FILES_PER_SUBMISSION,
   maxPerHour: UPLOAD_RATE_LIMIT_PER_HOUR,
@@ -195,7 +201,9 @@ export type CreateSubmissionInput = {
 export const createSubmissionSessionServer = createServerFn({ method: "POST" })
   .validator((data: CreateSubmissionInput) => data)
   .handler(async ({ data }) => {
-    if (!isDriveConfigured()) {
+    const driveReady = isDriveConfigured();
+    const bucketReady = isBucketConfigured();
+    if (!driveReady && !bucketReady) {
       return {
         ok: false as const,
         error: "Uploads are temporarily unavailable. Please try again later.",
@@ -284,37 +292,73 @@ export const createSubmissionSessionServer = createServerFn({ method: "POST" })
       };
     }
 
-    try {
-      const folderId = await ensureDriveFolder(
-        subject.code || subject.name,
-        CATEGORY_FOLDERS[category] ?? "Other",
-      );
+    const details = {
+      subjectId: subject.id,
+      subjectCode: subject.code || subject.name,
+      category,
+      title: deriveTitle(fileName),
+      fileName,
+      mimeType: canonicalMime,
+      sizeBytes,
+      academicYear: Number(data.academicYear),
+      description: cleanText(data.description, 1000),
+      contributorName: cleanText(data.contributorName, 80),
+      contentHash: data.contentHash.toLowerCase(),
+    };
 
-      const uploadUrl = await createResumableSession({
-        name: fileName,
-        mimeType: canonicalMime,
-        sizeBytes,
-        folderId,
-      });
+    try {
+      if (driveReady) {
+        const folderId = await ensureDriveFolder(
+          subject.code || subject.name,
+          CATEGORY_FOLDERS[category] ?? "Other",
+        );
+        const uploadUrl = await createResumableSession({
+          name: fileName,
+          mimeType: canonicalMime,
+          sizeBytes,
+          folderId,
+        });
+        const payload: UploadIntentPayload = {
+          v: 1,
+          exp: Date.now() + INTENT_TTL_MS,
+          storage: "drive",
+          folderId,
+          path: null,
+          ...details,
+        };
+        return {
+          ok: true as const,
+          mode: "drive" as const,
+          uploadUrl,
+          intent: signIntent(payload),
+        };
+      }
+
+      const path = `submissions/${crypto.randomUUID()}/${fileName}`;
+      const { data: signed, error: signError } = await supabaseAdmin.storage
+        .from("resources")
+        .createSignedUploadUrl(path);
+
+      if (signError || !signed?.token || !signed.path) {
+        console.error("[submissions] Could not sign storage upload", signError);
+        return { ok: false as const, error: "Could not start the upload. Please try again." };
+      }
 
       const payload: UploadIntentPayload = {
         v: 1,
         exp: Date.now() + INTENT_TTL_MS,
-        folderId,
-        subjectId: subject.id,
-        subjectCode: subject.code || subject.name,
-        category,
-        title: deriveTitle(fileName),
-        fileName,
-        mimeType: canonicalMime,
-        sizeBytes,
-        academicYear: Number(data.academicYear),
-        description: cleanText(data.description, 1000),
-        contributorName: cleanText(data.contributorName, 80),
-        contentHash: data.contentHash.toLowerCase(),
+        storage: "bucket",
+        folderId: null,
+        path: signed.path,
+        ...details,
       };
-
-      return { ok: true as const, uploadUrl, intent: signIntent(payload) };
+      return {
+        ok: true as const,
+        mode: "bucket" as const,
+        token: signed.token,
+        path: signed.path,
+        intent: signIntent(payload),
+      };
     } catch (error) {
       console.error("[submissions] Could not start upload", error);
       return {
@@ -327,9 +371,75 @@ export const createSubmissionSessionServer = createServerFn({ method: "POST" })
     }
   });
 
+async function completeBucketSubmission(
+  payload: UploadIntentPayload,
+  storagePath: string | undefined,
+): Promise<{ ok: true; id: string; status: "pending" } | { ok: false; error: string }> {
+  if (!payload.path || storagePath !== payload.path) {
+    return { ok: false, error: "The uploaded file could not be verified." };
+  }
+
+  const slash = payload.path.lastIndexOf("/");
+  const folder = slash >= 0 ? payload.path.slice(0, slash) : "";
+  const name = slash >= 0 ? payload.path.slice(slash + 1) : payload.path;
+  const { data: listed, error: listError } = await supabaseAdmin.storage
+    .from("resources")
+    .list(folder, { limit: 20, search: name });
+
+  const match = listed?.find((entry) => entry.name === name);
+  const uploadedSize = Number(match?.metadata?.size);
+  if (listError || !match || uploadedSize !== payload.sizeBytes) {
+    await supabaseAdmin.storage
+      .from("resources")
+      .remove([payload.path])
+      .catch(() => undefined);
+    return {
+      ok: false,
+      error: "The uploaded file did not pass verification. Please try again.",
+    };
+  }
+
+  const { data: inserted, error } = await supabaseAdmin
+    .from("resources")
+    .insert({
+      subject_id: payload.subjectId,
+      title: payload.title,
+      category: payload.category,
+      description: payload.description,
+      file_name: payload.fileName,
+      file_path: payload.path,
+      file_type: payload.fileName.split(".").pop()!.toLowerCase(),
+      file_size: payload.sizeBytes,
+      contributor_name: payload.contributorName,
+      academic_year: payload.academicYear,
+      content_hash: payload.contentHash,
+      status: "pending",
+    })
+    .select("id")
+    .single();
+
+  if (error || !inserted) {
+    await supabaseAdmin.storage
+      .from("resources")
+      .remove([payload.path])
+      .catch(() => undefined);
+    if (error?.code === "23505") {
+      return {
+        ok: false,
+        error: "This file has already been submitted. It may still be under review.",
+      };
+    }
+    console.error("[submissions] Could not save submission", error);
+    return { ok: false, error: "The file uploaded, but we could not save it. Please try again." };
+  }
+
+  return { ok: true, id: inserted.id, status: "pending" };
+}
+
 export type CompleteSubmissionInput = {
   intent: string;
-  driveFileId: string;
+  driveFileId?: string | undefined;
+  storagePath?: string | undefined;
 };
 
 export const completeSubmissionServer = createServerFn({ method: "POST" })
@@ -343,7 +453,15 @@ export const completeSubmissionServer = createServerFn({ method: "POST" })
       };
     }
 
-    if (typeof data.driveFileId !== "string" || !/^[A-Za-z0-9_-]{10,100}$/.test(data.driveFileId)) {
+    if (payload.storage === "bucket") {
+      return completeBucketSubmission(payload, data.storagePath);
+    }
+
+    if (
+      !payload.folderId ||
+      typeof data.driveFileId !== "string" ||
+      !/^[A-Za-z0-9_-]{10,100}$/.test(data.driveFileId)
+    ) {
       return { ok: false as const, error: "The uploaded file could not be verified." };
     }
 

@@ -32,8 +32,8 @@ const steps = [
     description: "Choose the subject, category, and year, then drop the files.",
   },
   {
-    title: "Inbox",
-    description: "The SPACE inbox receives the file as soon as the upload finishes.",
+    title: "Review",
+    description: "An admin checks the file before anyone else can open it.",
   },
   {
     title: "Publish",
@@ -68,8 +68,7 @@ function ContributePage() {
           <p className="eyebrow mt-6">Contribute</p>
           <h1 className="heading-lg mt-1">Help keep Space complete.</h1>
           <p className="mt-2 max-w-xl text-sm leading-relaxed text-body">
-            Share notes, PYQs, or files from your semester. Each upload is emailed to the SPACE
-            inbox and stays private until an admin publishes it.
+            Share notes, PYQs, or files from your semester.
           </p>
 
           <section aria-labelledby="upload-heading" className="mt-8">

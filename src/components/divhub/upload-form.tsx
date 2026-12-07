@@ -7,11 +7,11 @@ import {
   FileText,
   Info,
   Loader2,
-  ShieldCheck,
   UploadCloud,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
 import { subjectsQuery, UPLOAD_CATEGORIES, CATEGORY_META } from "@/lib/divhub";
 import {
   completeSubmissionServer,
@@ -172,7 +172,6 @@ export function UploadForm() {
   const maxFileMb = config.data?.maxFileSizeMb ?? 25;
   const maxFiles = config.data?.maxFiles ?? 5;
   const maxBytes = maxFileMb * 1024 * 1024;
-  const uploadsEnabled = config.data?.enabled ?? false;
 
   const statusById = useMemo(() => {
     const map = new Map<string, { status: string; title: string }>();
@@ -244,10 +243,6 @@ export function UploadForm() {
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
 
-    if (!uploadsEnabled) {
-      toast.error("Uploads are temporarily unavailable. Please use email instead.");
-      return;
-    }
     if (!subjectId) {
       toast.error("Choose a subject before uploading.");
       return;
@@ -296,15 +291,30 @@ export function UploadForm() {
             ? entry.file.type
             : (MIME_BY_EXTENSION[extensionOf(entry.file.name)] ?? "application/octet-stream");
 
-        const driveFileId = await putToDrive(session.uploadUrl, entry.file, mimeType, (percent) =>
-          updateFile(entry.key, { progress: percent }),
-        );
-
-        updateFile(entry.key, { status: "saving", progress: 100 });
-
-        const completed = await completeSubmissionServer({
-          data: { intent: session.intent, driveFileId },
-        });
+        let completed;
+        if (session.mode === "bucket") {
+          const uploaded = await supabase.storage
+            .from("resources")
+            .uploadToSignedUrl(session.path, session.token, entry.file, {
+              contentType: mimeType,
+              upsert: false,
+            });
+          if (uploaded.error) {
+            throw new Error("The upload was interrupted. Please try again.");
+          }
+          updateFile(entry.key, { status: "saving", progress: 100 });
+          completed = await completeSubmissionServer({
+            data: { intent: session.intent, storagePath: session.path },
+          });
+        } else {
+          const driveFileId = await putToDrive(session.uploadUrl, entry.file, mimeType, (percent) =>
+            updateFile(entry.key, { progress: percent }),
+          );
+          updateFile(entry.key, { status: "saving", progress: 100 });
+          completed = await completeSubmissionServer({
+            data: { intent: session.intent, driveFileId },
+          });
+        }
 
         if (!completed.ok) {
           throw new Error(completed.error);
@@ -352,22 +362,11 @@ export function UploadForm() {
             Upload your material
           </h2>
           <p className="mt-1 text-[13px] leading-relaxed text-mute">
-            PDF, DOC, DOCX, PPT or PPTX · up to {maxFileMb} MB each · {maxFiles} files at a time.
-            Every upload is reviewed before it appears in the library.
+            PDF, DOC, DOCX, PPT or PPTX · up to {maxFileMb} MB each.
           </p>
         </div>
 
         <div className="space-y-5 px-5 py-5 sm:px-6">
-          {!config.isLoading && !uploadsEnabled ? (
-            <div className="flex items-start gap-2.5 rounded-lg border border-amber-300/60 bg-amber-50 px-3.5 py-3 text-[13px] leading-relaxed text-amber-900">
-              <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-              <span>
-                Direct uploads are not configured on this deployment yet. Please use the email
-                option below; it reaches the same team.
-              </span>
-            </div>
-          ) : null}
-
           <div>
             <label
               htmlFor="contribute-subject"
@@ -445,13 +444,13 @@ export function UploadForm() {
               role="button"
               tabIndex={0}
               onClick={() => {
-                if (!uploadsEnabled || submitting) return;
+                if (submitting) return;
                 inputRef.current?.click();
               }}
               onKeyDown={(event) => {
                 if (event.key === "Enter" || event.key === " ") {
                   event.preventDefault();
-                  if (!uploadsEnabled || submitting) return;
+                  if (submitting) return;
                   inputRef.current?.click();
                 }
               }}
@@ -463,13 +462,13 @@ export function UploadForm() {
               onDrop={(event) => {
                 event.preventDefault();
                 setDragging(false);
-                if (!submitting && uploadsEnabled) addFiles(event.dataTransfer.files);
+                if (!submitting) addFiles(event.dataTransfer.files);
               }}
               className={`flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed px-4 py-8 text-center transition-colors ${
                 dragging
                   ? "border-primary bg-primary/5"
                   : "border-hairline bg-hairline-soft/30 hover:border-primary/50 hover:bg-hairline-soft/60"
-              } ${submitting || !uploadsEnabled ? "pointer-events-none opacity-60" : ""}`}
+              } ${submitting ? "pointer-events-none opacity-60" : ""}`}
             >
               <span className="flex size-10 items-center justify-center rounded-full bg-card shadow-whisper">
                 <UploadCloud className="size-5 text-primary" aria-hidden="true" />
@@ -620,14 +619,10 @@ export function UploadForm() {
             />
           </div>
 
-          <div className="flex flex-col gap-3 border-t border-hairline pt-4 sm:flex-row sm:items-center sm:justify-between">
-            <p className="flex items-center gap-1.5 text-[11px] leading-relaxed text-mute">
-              <ShieldCheck className="size-3.5 shrink-0" aria-hidden="true" />
-              Each file is emailed to the SPACE inbox and stays hidden until an admin approves it.
-            </p>
+          <div className="flex justify-end border-t border-hairline pt-4">
             <button
               type="submit"
-              disabled={submitting || !uploadsEnabled || files.length === 0}
+              disabled={submitting || files.length === 0}
               className="btn-primary-sm justify-center py-2.5"
             >
               {submitting ? (
