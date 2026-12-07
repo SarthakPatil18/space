@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import {
   ChevronLeft,
   ChevronRight,
@@ -39,6 +39,11 @@ function loadPdfjs(): Promise<PdfModule> {
   return pdfModule;
 }
 
+/** Start loading pdf.js early (e.g. when opening the viewer modal). */
+export function prefetchPdfJs(): void {
+  void loadPdfjs();
+}
+
 export function PdfDocument({
   url,
   resourceId,
@@ -53,14 +58,15 @@ export function PdfDocument({
   onFallback: (message: string) => void;
 }) {
   const frameRef = useRef<HTMLDivElement>(null);
-  const canvasRef = useRef<HTMLCanvasElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const docRef = useRef<PDFDocumentProxy | null>(null);
-  const renderTask = useRef<{ cancel: () => void } | null>(null);
+  const scrollIntent = useRef<number | null>(null);
 
   const [ready, setReady] = useState(false);
   const [page, setPage] = useState(1);
   const [pageCount, setPageCount] = useState(0);
+  const [pageHeights, setPageHeights] = useState<number[]>([]);
+  const [pdfDoc, setPdfDoc] = useState<PDFDocumentProxy | null>(null);
   const [scale, setScale] = useState(1);
   const [fitWidth, setFitWidth] = useState(true);
   const [fullscreen, setFullscreen] = useState(false);
@@ -75,6 +81,7 @@ export function PdfDocument({
   useEffect(() => {
     let cancelled = false;
     setReady(false);
+    setPageHeights([]);
     setMatches([]);
     setSearchNote("");
 
@@ -87,12 +94,25 @@ export function PdfDocument({
           return;
         }
         docRef.current = doc;
+        setPdfDoc(doc);
         setPageCount(doc.numPages);
         const saved = readPdfPage(resourceId);
-        setPage(saved && saved <= doc.numPages ? saved : 1);
-        const items = (await doc.getOutline()) as OutlineItem[] | null;
-        if (!cancelled) setOutline(items && items.length > 0 ? items : null);
+        const start = saved && saved <= doc.numPages ? saved : 1;
+        scrollIntent.current = start;
+        setPage(start);
+        const firstPage = await doc.getPage(1);
+        const placeholderHeight = firstPage.getViewport({ scale: 1 }).height;
+        setPageHeights(Array.from({ length: doc.numPages }, () => placeholderHeight));
+        const warmThrough = Math.min(4, doc.numPages);
+        for (let index = 2; index <= warmThrough; index += 1) {
+          void doc.getPage(index);
+        }
         setReady(true);
+        void doc.getOutline().then((items) => {
+          if (cancelled) return;
+          const outlineItems = items as OutlineItem[] | null;
+          setOutline(outlineItems && outlineItems.length > 0 ? outlineItems : null);
+        });
       } catch (error) {
         if (!cancelled) {
           onFallback(error instanceof Error ? error.message : "Could not open this PDF.");
@@ -102,9 +122,9 @@ export function PdfDocument({
 
     return () => {
       cancelled = true;
-      renderTask.current?.cancel();
       const doc = docRef.current;
       docRef.current = null;
+      setPdfDoc(null);
       void doc?.cleanup();
     };
   }, [onFallback, resourceId, url]);
@@ -119,7 +139,7 @@ export function PdfDocument({
     if (!ready || !stage || !doc || !fitWidth) return;
 
     const apply = () => {
-      void doc.getPage(page).then((pdfPage) => {
+      void doc.getPage(1).then((pdfPage) => {
         const base = pdfPage.getViewport({ scale: 1 });
         const next = Math.min(2.5, Math.max(0.4, (stage.clientWidth - 24) / base.width));
         setScale((current) => (Math.abs(current - next) > 0.02 ? next : current));
@@ -129,37 +149,91 @@ export function PdfDocument({
     const observer = new ResizeObserver(apply);
     observer.observe(stage);
     return () => observer.disconnect();
-  }, [fitWidth, page, ready]);
+  }, [fitWidth, ready]);
 
   useEffect(() => {
     const doc = docRef.current;
-    const canvas = canvasRef.current;
-    if (!ready || !doc || !canvas) return;
+    if (!ready || !doc || !pageCount) return;
     let cancelled = false;
 
     void (async () => {
-      const pdfPage = await doc.getPage(page);
+      const first = await doc.getPage(1);
       if (cancelled) return;
-      const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
-      const viewport = pdfPage.getViewport({ scale: scale * pixelRatio });
-      canvas.width = Math.floor(viewport.width);
-      canvas.height = Math.floor(viewport.height);
-      canvas.style.width = `${viewport.width / pixelRatio}px`;
-      canvas.style.height = `${viewport.height / pixelRatio}px`;
-      renderTask.current?.cancel();
-      const task = pdfPage.render({ canvas, viewport });
-      renderTask.current = task;
-      try {
-        await task.promise;
-      } catch {
-        // A newer page render cancelled this one.
+      const estimate = first.getViewport({ scale }).height;
+      setPageHeights(Array.from({ length: doc.numPages }, () => estimate));
+
+      const batchSize = 8;
+      for (let start = 1; start <= doc.numPages; start += batchSize) {
+        const end = Math.min(doc.numPages, start + batchSize - 1);
+        const pages = await Promise.all(
+          Array.from({ length: end - start + 1 }, (_, offset) => doc.getPage(start + offset)),
+        );
+        if (cancelled) return;
+        setPageHeights((current) => {
+          const next =
+            current.length === doc.numPages
+              ? [...current]
+              : Array.from({ length: doc.numPages }, () => estimate);
+          pages.forEach((pdfPage, offset) => {
+            next[start + offset - 1] = pdfPage.getViewport({ scale }).height;
+          });
+          return next;
+        });
       }
     })();
 
     return () => {
       cancelled = true;
     };
-  }, [page, ready, scale]);
+  }, [pageCount, ready, scale]);
+
+  useEffect(() => {
+    const stage = stageRef.current;
+    const target = scrollIntent.current;
+    if (!ready || !stage || target == null || pageHeights.length !== pageCount) return;
+    const node = stage.querySelector<HTMLElement>(`[data-pdf-page="${target}"]`);
+    if (!node) return;
+    scrollIntent.current = null;
+    const top =
+      node.getBoundingClientRect().top - stage.getBoundingClientRect().top + stage.scrollTop;
+    stage.scrollTo({ top: Math.max(0, top - 8) });
+  }, [page, pageCount, pageHeights.length, ready]);
+
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (!ready || !stage || pageHeights.length !== pageCount) return;
+    let frame = 0;
+
+    const onScroll = () => {
+      if (scrollIntent.current != null) return;
+      cancelAnimationFrame(frame);
+      frame = window.requestAnimationFrame(() => {
+        const pages = stage.querySelectorAll<HTMLElement>("[data-pdf-page]");
+        const edge = stage.getBoundingClientRect().top + 32;
+        let next = 1;
+        for (const el of pages) {
+          if (el.getBoundingClientRect().top - edge <= 48) {
+            next = Number(el.dataset.pdfPage) || next;
+          } else {
+            break;
+          }
+        }
+        setPage((current) => (current === next ? current : next));
+      });
+    };
+
+    stage.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      cancelAnimationFrame(frame);
+      stage.removeEventListener("scroll", onScroll);
+    };
+  }, [pageCount, pageHeights.length, ready]);
+
+  function goToPage(next: number) {
+    const target = Math.min(pageCount || 1, Math.max(1, next));
+    scrollIntent.current = target;
+    setPage(target);
+  }
 
   useEffect(() => {
     if (focus) setOutlineOpen(false);
@@ -184,10 +258,18 @@ export function PdfDocument({
       }
       if (event.key === "ArrowRight") {
         event.preventDefault();
-        setPage((current) => Math.min(pageCount || current, current + 1));
+        setPage((current) => {
+          const target = Math.min(pageCount || current, current + 1);
+          scrollIntent.current = target;
+          return target;
+        });
       } else if (event.key === "ArrowLeft") {
         event.preventDefault();
-        setPage((current) => Math.max(1, current - 1));
+        setPage((current) => {
+          const target = Math.max(1, current - 1);
+          scrollIntent.current = target;
+          return target;
+        });
       } else if (event.key === "+" || event.key === "=") {
         event.preventDefault();
         setFitWidth(false);
@@ -210,7 +292,7 @@ export function PdfDocument({
     const ref = Array.isArray(destination) ? destination[0] : null;
     if (!ref) return;
     const index = await doc.getPageIndex(ref);
-    setPage(index + 1);
+    goToPage(index + 1);
     setOutlineOpen(false);
   }
 
@@ -238,7 +320,7 @@ export function PdfDocument({
       }
       setMatches(found);
       setMatchIndex(0);
-      if (found[0]) setPage(found[0]);
+      if (found[0]) goToPage(found[0]);
       setSearchNote(
         found.length === 0 ? "No matches" : `${found.length} page${found.length === 1 ? "" : "s"}`,
       );
@@ -252,7 +334,7 @@ export function PdfDocument({
     const next = (matchIndex + direction + matches.length) % matches.length;
     setMatchIndex(next);
     const target = matches[next];
-    if (target) setPage(target);
+    if (target) goToPage(target);
   }
 
   async function toggleFullscreen() {
@@ -281,7 +363,7 @@ export function PdfDocument({
           className="btn-ghost-sm size-8 justify-center px-0"
           aria-label="Previous page"
           disabled={page <= 1}
-          onClick={() => setPage((current) => Math.max(1, current - 1))}
+          onClick={() => goToPage(page - 1)}
         >
           <ChevronLeft className="size-4" />
         </button>
@@ -295,7 +377,7 @@ export function PdfDocument({
             onChange={(event) => {
               const next = Number(event.target.value);
               if (Number.isFinite(next)) {
-                setPage(Math.min(pageCount || 1, Math.max(1, next)));
+                goToPage(next);
               }
             }}
           />
@@ -306,7 +388,7 @@ export function PdfDocument({
           className="btn-ghost-sm size-8 justify-center px-0"
           aria-label="Next page"
           disabled={!pageCount || page >= pageCount}
-          onClick={() => setPage((current) => Math.min(pageCount, current + 1))}
+          onClick={() => goToPage(page + 1)}
         >
           <ChevronRight className="size-4" />
         </button>
@@ -440,15 +522,15 @@ export function PdfDocument({
         ) : null}
         <div
           ref={stageRef}
-          className={`min-h-0 flex-1 overflow-auto bg-hairline-soft/70 ${focus ? "p-2 sm:p-4" : "p-3"}`}
+          className={`min-h-0 flex-1 overflow-y-auto overscroll-contain bg-hairline-soft/70 ${focus ? "p-2 sm:p-4" : "p-3"}`}
         >
-          {!ready ? (
+          {!ready || !pdfDoc || pageHeights.length !== pageCount ? (
             <div className="flex h-full items-center justify-center gap-2 text-sm text-mute">
               <Loader2 className="size-4 animate-spin" />
               Opening document…
             </div>
           ) : (
-            <div className="mx-auto w-fit">
+            <div className="mx-auto flex w-fit flex-col gap-4">
               {outlineOpen && outline ? (
                 <nav
                   aria-label="Document outline"
@@ -457,11 +539,93 @@ export function PdfDocument({
                   <OutlineList items={outline} onOpen={(item) => void openOutline(item)} />
                 </nav>
               ) : null}
-              <canvas ref={canvasRef} className="max-w-full bg-white shadow-whisper" />
+              {pageHeights.map((height, index) => (
+                <PdfPageCanvas
+                  key={index + 1}
+                  doc={pdfDoc}
+                  pageNumber={index + 1}
+                  scale={scale}
+                  height={height}
+                  rootRef={stageRef}
+                />
+              ))}
             </div>
           )}
         </div>
       </div>
+    </div>
+  );
+}
+
+function PdfPageCanvas({
+  doc,
+  pageNumber,
+  scale,
+  height,
+  rootRef,
+}: {
+  doc: PDFDocumentProxy;
+  pageNumber: number;
+  scale: number;
+  height: number;
+  rootRef: RefObject<HTMLDivElement | null>;
+}) {
+  const shellRef = useRef<HTMLDivElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [near, setNear] = useState(pageNumber <= 2);
+
+  useEffect(() => {
+    const shell = shellRef.current;
+    const root = rootRef.current;
+    if (!shell || !root) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry) setNear(entry.isIntersecting);
+      },
+      { root, rootMargin: "900px 0px" },
+    );
+    observer.observe(shell);
+    return () => observer.disconnect();
+  }, [rootRef]);
+
+  useEffect(() => {
+    if (!near) return;
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    let cancelled = false;
+    let task: { cancel: () => void } | null = null;
+
+    void (async () => {
+      const pdfPage = await doc.getPage(pageNumber);
+      if (cancelled) return;
+      const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+      const viewport = pdfPage.getViewport({ scale: scale * pixelRatio });
+      canvas.width = Math.floor(viewport.width);
+      canvas.height = Math.floor(viewport.height);
+      canvas.style.width = `${viewport.width / pixelRatio}px`;
+      canvas.style.height = `${viewport.height / pixelRatio}px`;
+      task = pdfPage.render({ canvas, viewport });
+      try {
+        await task.promise;
+      } catch {
+        // A newer render cancelled this one.
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+      task?.cancel();
+    };
+  }, [doc, near, pageNumber, scale]);
+
+  return (
+    <div
+      ref={shellRef}
+      data-pdf-page={pageNumber}
+      style={{ minHeight: height }}
+      className="flex justify-center"
+    >
+      {near ? <canvas ref={canvasRef} className="bg-white shadow-whisper" /> : null}
     </div>
   );
 }
