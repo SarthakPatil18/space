@@ -389,6 +389,30 @@ html.dark .logo-dark-img,
   }
 }
 
+.share-sheet {
+  transform: translateY(0);
+  transition: transform 500ms var(--ease-drawer);
+}
+
+.share-sheet[data-closed="true"] {
+  transform: translateY(100%);
+}
+
+@starting-style {
+  .share-sheet {
+    transform: translateY(100%);
+  }
+}
+
+.share-backdrop {
+  opacity: 1;
+  transition: opacity 200ms var(--ease-out);
+}
+
+.share-backdrop[data-closed="true"] {
+  opacity: 0;
+}
+
 .chip-press {
   transition-property: transform, background-color, color, border-color;
   transition-duration: 140ms;
@@ -412,6 +436,16 @@ html.dark .logo-dark-img,
 
   .skeleton-shimmer::after {
     animation: none;
+    opacity: 0;
+  }
+
+  .share-sheet,
+  .share-sheet[data-closed="true"] {
+    transform: none;
+    transition: opacity 180ms ease;
+  }
+
+  .share-sheet[data-closed="true"] {
     opacity: 0;
   }
 
