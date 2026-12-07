@@ -1,12 +1,13 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { SiteFooter, SiteHeader } from "@/components/divhub/site-header";
 import { Breadcrumbs } from "@/components/divhub/ui-bits";
 import { PdfViewerModal, type ModalResource } from "@/components/divhub/pdf-viewer-modal";
 import { SaveButton } from "@/components/divhub/save-button";
 import { ShareActions } from "@/components/divhub/share-panel";
-import { CATEGORY_META, getUnit, isCategory } from "@/lib/divhub";
+import { CATEGORY_META, getUnit, isCategory, prefetchResourceUrl } from "@/lib/divhub";
+import { prefetchPdfJs } from "@/components/divhub/pdf-document";
 import type { ResourceWithSubject } from "@/components/divhub/resource-row";
 
 export const Route = createFileRoute("/resources/$resourceId")({
@@ -43,6 +44,11 @@ function ResourcePage() {
   const unit = getUnit(resource);
   const categoryLabel = CATEGORY_META[resource.category]?.label ?? resource.category;
   const modalResource: ModalResource = resource;
+
+  useEffect(() => {
+    prefetchResourceUrl(resource);
+    prefetchPdfJs();
+  }, [resource]);
 
   return (
     <div className="min-h-screen">

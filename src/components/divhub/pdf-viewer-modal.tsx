@@ -19,7 +19,7 @@ import {
   resolveResourceUrl,
 } from "@/lib/divhub";
 import { recordView } from "@/lib/library";
-import { PdfDocument } from "./pdf-document";
+import { PdfDocument, prefetchPdfJs } from "./pdf-document";
 import { SaveButton } from "./save-button";
 import { ShareActions } from "./share-panel";
 
@@ -180,6 +180,7 @@ export function PdfViewerModal({
     setUrl(null);
     setTooLarge(false);
     setIsMobile(isMobileUser());
+    prefetchPdfJs();
 
     const finish = (resolvedUrl: string, oversized: boolean) => {
       if (!isMounted) return;
