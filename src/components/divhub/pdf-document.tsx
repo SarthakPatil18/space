@@ -67,8 +67,8 @@ export function PdfDocument({
   const [pageCount, setPageCount] = useState(0);
   const [pageHeights, setPageHeights] = useState<number[]>([]);
   const [pdfDoc, setPdfDoc] = useState<PDFDocumentProxy | null>(null);
-  const [scale, setScale] = useState(1);
-  const [fitWidth, setFitWidth] = useState(true);
+  const [scale, setScale] = useState(0.75);
+  const [fitMode, setFitMode] = useState<"page" | "width" | "manual">("page");
   const [fullscreen, setFullscreen] = useState(false);
   const [outline, setOutline] = useState<OutlineItem[] | null>(null);
   const [outlineOpen, setOutlineOpen] = useState(false);
@@ -136,12 +136,18 @@ export function PdfDocument({
   useEffect(() => {
     const stage = stageRef.current;
     const doc = docRef.current;
-    if (!ready || !stage || !doc || !fitWidth) return;
+    if (!ready || !stage || !doc || fitMode === "manual") return;
 
     const apply = () => {
       void doc.getPage(1).then((pdfPage) => {
         const base = pdfPage.getViewport({ scale: 1 });
-        const next = Math.min(2.5, Math.max(0.4, (stage.clientWidth - 24) / base.width));
+        const widthScale = (stage.clientWidth - 32) / base.width;
+        const heightScale = (stage.clientHeight - 32) / base.height;
+        const fitted = fitMode === "width" ? widthScale : Math.min(widthScale, heightScale);
+        const next =
+          fitMode === "width"
+            ? Math.min(2.5, Math.max(0.4, fitted))
+            : Math.min(1, Math.max(0.4, fitted));
         setScale((current) => (Math.abs(current - next) > 0.02 ? next : current));
       });
     };
@@ -149,7 +155,7 @@ export function PdfDocument({
     const observer = new ResizeObserver(apply);
     observer.observe(stage);
     return () => observer.disconnect();
-  }, [fitWidth, ready]);
+  }, [fitMode, ready]);
 
   useEffect(() => {
     const doc = docRef.current;
@@ -272,11 +278,11 @@ export function PdfDocument({
         });
       } else if (event.key === "+" || event.key === "=") {
         event.preventDefault();
-        setFitWidth(false);
+        setFitMode("manual");
         setScale((current) => Math.min(3, current * 1.15));
       } else if (event.key === "-" || event.key === "_") {
         event.preventDefault();
-        setFitWidth(false);
+        setFitMode("manual");
         setScale((current) => Math.max(0.4, current / 1.15));
       }
     };
@@ -402,7 +408,7 @@ export function PdfDocument({
               className="btn-ghost-sm size-8 justify-center px-0"
               aria-label="Zoom out"
               onClick={() => {
-                setFitWidth(false);
+                setFitMode("manual");
                 setScale((current) => Math.max(0.4, current / 1.15));
               }}
             >
@@ -410,21 +416,29 @@ export function PdfDocument({
             </button>
             <button
               type="button"
-              className="btn-ghost-sm h-8 px-2 text-xs"
-              onClick={() => setFitWidth(true)}
+              className="btn-ghost-sm h-8 px-2 text-xs tabular-nums"
+              aria-label="Fit page"
+              onClick={() => setFitMode("page")}
             >
-              Fit width
+              {Math.round(scale * 100)}%
             </button>
             <button
               type="button"
               className="btn-ghost-sm size-8 justify-center px-0"
               aria-label="Zoom in"
               onClick={() => {
-                setFitWidth(false);
+                setFitMode("manual");
                 setScale((current) => Math.min(3, current * 1.15));
               }}
             >
               <Plus className="size-4" />
+            </button>
+            <button
+              type="button"
+              className="btn-ghost-sm h-8 px-2 text-xs"
+              onClick={() => setFitMode("width")}
+            >
+              Fit width
             </button>
 
             <form
@@ -522,7 +536,7 @@ export function PdfDocument({
         ) : null}
         <div
           ref={stageRef}
-          className={`min-h-0 flex-1 overflow-y-auto overscroll-contain bg-hairline-soft/70 ${focus ? "p-2 sm:p-4" : "p-3"}`}
+          className={`min-h-0 flex-1 overflow-auto overscroll-contain bg-hairline-soft/70 ${focus ? "p-2 sm:p-4" : "p-3"}`}
         >
           {!ready || !pdfDoc || pageHeights.length !== pageCount ? (
             <div className="flex h-full items-center justify-center gap-2 text-sm text-mute">

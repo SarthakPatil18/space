@@ -399,7 +399,7 @@ export function PdfViewerModal({
               />
             ) : (
               <iframe
-                src={isMobile ? googleDocsViewerUrl : `${url}#toolbar=1&navpanes=0&zoom=100`}
+                src={isMobile ? googleDocsViewerUrl : `${url}#toolbar=1&navpanes=0&zoom=page-fit`}
                 title={resource.title}
                 className="h-full w-full border-0"
               />
