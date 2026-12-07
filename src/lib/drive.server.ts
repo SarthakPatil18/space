@@ -17,10 +17,13 @@ type DriveConfig = {
 let tokenCache: { token: string; expiresAt: number } | null = null;
 const folderCache = new Map<string, string>();
 
+/** Shared "Contributed Files" folder. Override with GOOGLE_DRIVE_FOLDER_ID. */
+const DEFAULT_DRIVE_FOLDER_ID = "1ikim3GrP9hUsYDUeHYT1Uta-qF4cAA1h";
+
 function readConfig(): DriveConfig | null {
   const email = process.env["GOOGLE_SERVICE_ACCOUNT_EMAIL"]?.trim();
   const rawKey = process.env["GOOGLE_PRIVATE_KEY"]?.trim();
-  const folderId = process.env["GOOGLE_DRIVE_FOLDER_ID"]?.trim();
+  const folderId = process.env["GOOGLE_DRIVE_FOLDER_ID"]?.trim() || DEFAULT_DRIVE_FOLDER_ID;
 
   if (!email || !rawKey || !folderId) return null;
 
