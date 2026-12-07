@@ -1,13 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import {
-  ArrowRight,
-  Check,
-  Clock3,
-  FileCheck2,
-  Mail,
-  ShieldCheck,
-  UploadCloud,
-} from "lucide-react";
+import { Check } from "lucide-react";
 import { SiteFooter, SiteHeader } from "@/components/divhub/site-header";
 import { Breadcrumbs } from "@/components/divhub/ui-bits";
 import { UploadForm } from "@/components/divhub/upload-form";
@@ -36,27 +28,24 @@ export const Route = createFileRoute("/contribute")({
 
 const steps = [
   {
-    icon: UploadCloud,
     title: "Upload",
-    description: "Pick a subject, category and year, then drop your files.",
+    description: "Choose the subject, category, and year, then drop the files.",
   },
   {
-    icon: Clock3,
-    title: "Review",
-    description: "Every file waits in a pending queue until an admin checks it.",
+    title: "Inbox",
+    description: "The SPACE inbox receives the file as soon as the upload finishes.",
   },
   {
-    icon: FileCheck2,
     title: "Publish",
-    description: "Approved files go live in the public library, no login needed.",
+    description: "An admin checks it. Approved files appear in the public library.",
   },
 ];
 
 const guidelines = [
-  "Include the subject, semester and section.",
-  "Send readable full-page scans or original PDFs.",
-  "Name files clearly, like DBMS_Unit3_Notes.pdf.",
-  "Remove personal details such as roll numbers and signatures.",
+  "Put the subject, semester, and section in the file name.",
+  "Send a readable full-page scan or the original PDF.",
+  "Name it clearly, like DBMS Unit 3 Notes.pdf.",
+  "Remove roll numbers, signatures, and other personal details.",
 ];
 
 const mailtoHref =
@@ -72,111 +61,80 @@ function ContributePage() {
   return (
     <div className="min-h-screen flex flex-col bg-background">
       <SiteHeader />
-      <main className="container-page flex-1 py-10 sm:py-14 px-4 sm:px-6">
-        <div className="max-w-3xl">
+      <main className="container-page flex-1 py-10 sm:py-14">
+        <div className="mx-auto max-w-3xl">
           <Breadcrumbs items={[{ label: "Home", to: "/" }, { label: "Contribute" }]} />
 
-          <p className="eyebrow">Contribute</p>
-          <h1 className="mt-2 text-3xl sm:text-4xl font-bold tracking-tight text-ink">
-            Help keep Space complete.
-          </h1>
-          <p className="mt-4 max-w-xl text-[15px] sm:text-base leading-relaxed text-body">
-            Share notes, PYQs or files from your semester. Upload them here and they go to the
-            review queue. One upload can save someone an entire night.
+          <p className="eyebrow mt-6">Contribute</p>
+          <h1 className="heading-lg mt-1">Help keep Space complete.</h1>
+          <p className="mt-2 max-w-xl text-sm leading-relaxed text-body">
+            Share notes, PYQs, or files from your semester. Each upload is emailed to the SPACE
+            inbox and stays private until an admin publishes it.
           </p>
 
-          <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-[13px] text-mute">
-            <span className="inline-flex items-center gap-1.5">
-              <ShieldCheck className="size-3.5 text-primary" aria-hidden="true" />
-              Admin reviewed before publishing
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <Check className="size-3.5 text-primary" aria-hidden="true" />
-              PDF · DOC · DOCX · PPT · PPTX
-            </span>
-          </div>
-        </div>
+          <section aria-labelledby="upload-heading" className="mt-8">
+            <h2 id="upload-heading" className="sr-only">
+              Upload a resource
+            </h2>
+            <UploadForm />
+          </section>
 
-        <section aria-labelledby="upload-heading" className="mt-8 max-w-3xl">
-          <h2 id="upload-heading" className="sr-only">
-            Upload a resource
-          </h2>
-          <UploadForm />
-        </section>
+          <section aria-labelledby="how-heading" className="mt-10">
+            <h2 id="how-heading" className="text-sm font-semibold text-ink">
+              How a file gets in
+            </h2>
+            <ol className="mt-3 border-t border-hairline">
+              {steps.map((step, index) => (
+                <li
+                  key={step.title}
+                  className="grid grid-cols-[2.25rem_1fr] gap-3 border-b border-hairline py-3"
+                >
+                  <span className="pt-0.5 font-mono text-xs text-mute">
+                    {String(index + 1).padStart(2, "0")}
+                  </span>
+                  <p className="text-sm leading-relaxed text-body">
+                    <span className="font-medium text-ink">{step.title}. </span>
+                    {step.description}
+                  </p>
+                </li>
+              ))}
+            </ol>
+          </section>
 
-        <section aria-labelledby="how-heading" className="mt-12 max-w-3xl">
-          <h2 id="how-heading" className="heading-md">
-            How it works
-          </h2>
-
-          <ol className="mt-4 grid gap-4 sm:grid-cols-3">
-            {steps.map((step, index) => (
-              <li key={step.title} className="hairline-card px-4 py-4">
-                <span className="flex size-8 items-center justify-center rounded-lg bg-hairline-soft">
-                  <step.icon className="size-4 text-ink" aria-hidden="true" />
-                </span>
-                <p className="mt-3 text-sm font-semibold text-ink">
-                  {index + 1}. {step.title}
-                </p>
-                <p className="mt-1 text-[13px] leading-relaxed text-mute">{step.description}</p>
-              </li>
-            ))}
-          </ol>
-        </section>
-
-        <section aria-labelledby="before-heading" className="mt-12 max-w-3xl">
-          <h2 id="before-heading" className="heading-md">
-            Before you upload
-          </h2>
-
-          <ul className="mt-4 grid gap-2.5 sm:grid-cols-2">
-            {guidelines.map((guideline) => (
-              <li
-                key={guideline}
-                className="flex items-start gap-2.5 text-sm leading-relaxed text-body"
+          <section aria-labelledby="before-heading" className="mt-8">
+            <h2 id="before-heading" className="text-sm font-semibold text-ink">
+              Before you upload
+            </h2>
+            <ul className="mt-3 grid gap-2 sm:grid-cols-2">
+              {guidelines.map((guideline) => (
+                <li
+                  key={guideline}
+                  className="flex items-start gap-2 text-sm leading-relaxed text-body"
+                >
+                  <Check className="mt-0.5 size-3.5 shrink-0 text-ink" aria-hidden="true" />
+                  <span>{guideline}</span>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-4 text-sm leading-relaxed text-body">
+              Upload not working?{" "}
+              <a
+                href={mailtoHref}
+                className="font-medium text-ink underline underline-offset-4 transition-opacity hover:opacity-80"
               >
-                <Check className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
-                <span>{guideline}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
-
-        <section
-          aria-labelledby="contact-heading"
-          className="mt-12 max-w-3xl hairline-card p-6 sm:p-7"
-        >
-          <h2 id="contact-heading" className="heading-md">
-            Upload not working?
-          </h2>
-          <p className="mt-2 text-sm leading-relaxed text-body">
-            Email{" "}
-            <a
-              href="mailto:space.mitaoe@gmail.com"
-              className="font-medium text-ink underline underline-offset-4 transition-opacity hover:opacity-80"
-            >
-              space.mitaoe@gmail.com
-            </a>{" "}
-            with your files and subject details. Want credit? Just say so.
-          </p>
-
-          <div className="mt-4 flex flex-wrap items-center gap-3">
-            <a href={mailtoHref} className="btn-primary-sm">
-              <Mail className="size-4" aria-hidden="true" />
-              Email a contribution
-            </a>
-            <Link to="/subjects" className="btn-ghost-sm">
-              Browse subjects
-              <ArrowRight className="size-4" aria-hidden="true" />
-            </Link>
-            <Link
-              to="/terms"
-              className="text-xs text-mute underline underline-offset-4 transition-colors hover:text-ink"
-            >
-              Contribution guidelines
-            </Link>
-          </div>
-        </section>
+                Email the files to space.mitaoe@gmail.com
+              </a>
+              . The{" "}
+              <Link
+                to="/terms"
+                className="font-medium text-ink underline underline-offset-4 transition-opacity hover:opacity-80"
+              >
+                contribution guidelines
+              </Link>{" "}
+              still apply. Say if you want credit.
+            </p>
+          </section>
+        </div>
       </main>
       <SiteFooter />
     </div>
