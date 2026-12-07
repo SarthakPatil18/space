@@ -203,61 +203,21 @@ export function PdfViewerModal({
         className="relative flex h-[100dvh] w-screen flex-col overflow-hidden bg-card pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)]"
         onClick={(event) => event.stopPropagation()}
       >
-        <div
-          className={`flex shrink-0 items-center justify-between gap-2 border-b border-hairline bg-background px-3 py-2.5 sm:px-6 sm:py-3 ${
-            focus ? "py-1.5" : ""
-          }`}
-        >
-          {focus ? (
-            <p className="min-w-0 flex-1 truncate text-sm font-medium text-ink">{resource.title}</p>
-          ) : (
-            <div className="min-w-0 flex-1 pr-1">
-              <h2 className="flex items-center gap-2 truncate text-sm font-semibold text-ink sm:text-base">
-                {fileType === "image" ? (
-                  <ImageIcon className="size-4 shrink-0 text-primary sm:size-5" />
-                ) : fileType === "ppt" ? (
-                  <Presentation className="size-4 shrink-0 text-primary sm:size-5" />
-                ) : (
-                  <FileText className="size-4 shrink-0 text-primary sm:size-5" />
-                )}
-                <span className="truncate">{resource.title}</span>
-              </h2>
-            </div>
-          )}
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-hairline bg-background px-3 py-2.5 sm:px-6 sm:py-3">
+          <div className="min-w-0 flex-1 pr-1">
+            <h2 className="flex items-center gap-2 truncate text-sm font-semibold text-ink sm:text-base">
+              {focus ? null : fileType === "image" ? (
+                <ImageIcon className="size-4 shrink-0 text-primary sm:size-5" />
+              ) : fileType === "ppt" ? (
+                <Presentation className="size-4 shrink-0 text-primary sm:size-5" />
+              ) : (
+                <FileText className="size-4 shrink-0 text-primary sm:size-5" />
+              )}
+              <span className="truncate">{resource.title}</span>
+            </h2>
+          </div>
 
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-            <SaveButton resourceId={resource.id} />
-            <ShareActions resourceId={resource.id} title={resource.title} />
-            {!usePdfReader ? (
-              <button
-                type="button"
-                onClick={() => setFocus((value) => !value)}
-                className="inline-flex size-8 items-center justify-center rounded-lg border border-hairline bg-card text-ink hover:bg-hairline-soft sm:size-9"
-                aria-pressed={focus}
-                aria-label={focus ? "Exit focus mode" : "Focus mode"}
-              >
-                <Focus className="size-4" />
-              </button>
-            ) : null}
-            {url ? (
-              <button
-                type="button"
-                onClick={() => void handleDownload()}
-                disabled={downloading}
-                className="btn-primary-sm inline-flex h-8 items-center gap-1.5 px-2.5 text-xs sm:h-9 sm:px-3 sm:text-sm"
-                title="Download file"
-                aria-label="Download file"
-              >
-                {downloading ? (
-                  <Loader2 className="size-3.5 animate-spin sm:size-4" />
-                ) : (
-                  <Download className="size-3.5 sm:size-4" />
-                )}
-                <span className="hidden sm:inline">
-                  {downloading ? "Downloading..." : "Download"}
-                </span>
-              </button>
-            ) : null}
             {focus ? (
               <button
                 type="button"
@@ -266,7 +226,43 @@ export function PdfViewerModal({
               >
                 Exit focus
               </button>
-            ) : null}
+            ) : (
+              <>
+                <SaveButton resourceId={resource.id} />
+                <ShareActions resourceId={resource.id} title={resource.title} />
+                {!usePdfReader ? (
+                  <button
+                    type="button"
+                    onClick={() => setFocus(true)}
+                    className="inline-flex size-8 items-center justify-center rounded-lg border border-hairline bg-card text-ink hover:bg-hairline-soft sm:size-9"
+                    aria-pressed={false}
+                    aria-label="Focus mode"
+                    title="Focus mode"
+                  >
+                    <Focus className="size-4" />
+                  </button>
+                ) : null}
+                {url ? (
+                  <button
+                    type="button"
+                    onClick={() => void handleDownload()}
+                    disabled={downloading}
+                    className="btn-primary-sm inline-flex h-8 items-center gap-1.5 px-2.5 text-xs sm:h-9 sm:px-3 sm:text-sm"
+                    title="Download file"
+                    aria-label="Download file"
+                  >
+                    {downloading ? (
+                      <Loader2 className="size-3.5 animate-spin sm:size-4" />
+                    ) : (
+                      <Download className="size-3.5 sm:size-4" />
+                    )}
+                    <span className="hidden sm:inline">
+                      {downloading ? "Downloading..." : "Download"}
+                    </span>
+                  </button>
+                ) : null}
+              </>
+            )}
             <button
               type="button"
               onClick={onClose}

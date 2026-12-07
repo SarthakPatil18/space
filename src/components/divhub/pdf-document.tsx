@@ -162,6 +162,10 @@ export function PdfDocument({
   }, [page, ready, scale]);
 
   useEffect(() => {
+    if (focus) setOutlineOpen(false);
+  }, [focus]);
+
+  useEffect(() => {
     const onChange = () => setFullscreen(document.fullscreenElement === frameRef.current);
     document.addEventListener("fullscreenchange", onChange);
     return () => document.removeEventListener("fullscreenchange", onChange);
@@ -267,7 +271,11 @@ export function PdfDocument({
       tabIndex={0}
       className="flex h-full min-h-0 w-full flex-col bg-background outline-none"
     >
-      <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-b border-hairline px-2 py-2 sm:px-3">
+      <div
+        className={`flex shrink-0 items-center gap-1.5 border-b border-hairline px-2 py-2 sm:px-3 ${
+          focus ? "justify-between" : "flex-wrap"
+        }`}
+      >
         <button
           type="button"
           className="btn-ghost-sm size-8 justify-center px-0"
@@ -303,118 +311,122 @@ export function PdfDocument({
           <ChevronRight className="size-4" />
         </button>
 
-        <span className="mx-1 hidden h-5 w-px bg-hairline sm:block" />
+        {focus ? null : (
+          <>
+            <span className="mx-1 hidden h-5 w-px bg-hairline sm:block" />
 
-        <button
-          type="button"
-          className="btn-ghost-sm size-8 justify-center px-0"
-          aria-label="Zoom out"
-          onClick={() => {
-            setFitWidth(false);
-            setScale((current) => Math.max(0.4, current / 1.15));
-          }}
-        >
-          <Minus className="size-4" />
-        </button>
-        <button
-          type="button"
-          className="btn-ghost-sm h-8 px-2 text-xs"
-          onClick={() => setFitWidth(true)}
-        >
-          Fit width
-        </button>
-        <button
-          type="button"
-          className="btn-ghost-sm size-8 justify-center px-0"
-          aria-label="Zoom in"
-          onClick={() => {
-            setFitWidth(false);
-            setScale((current) => Math.min(3, current * 1.15));
-          }}
-        >
-          <Plus className="size-4" />
-        </button>
-
-        <form
-          className="ml-auto flex min-w-[160px] flex-1 items-center gap-1 sm:max-w-xs sm:flex-none"
-          onSubmit={(event) => {
-            event.preventDefault();
-            void search(query);
-          }}
-        >
-          <input
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search in PDF"
-            aria-label="Search in PDF"
-            className="h-8 min-w-0 flex-1 rounded-md border border-hairline bg-card px-2 text-sm text-ink placeholder:text-faint"
-          />
-          <button
-            type="submit"
-            className="btn-ghost-sm size-8 justify-center px-0"
-            aria-label="Search document"
-          >
-            {searching ? (
-              <Loader2 className="size-3.5 animate-spin" />
-            ) : (
-              <Search className="size-3.5" />
-            )}
-          </button>
-        </form>
-        {matches.length > 1 ? (
-          <div className="flex items-center gap-1">
             <button
               type="button"
               className="btn-ghost-sm size-8 justify-center px-0"
-              aria-label="Previous match"
-              onClick={() => jumpMatch(-1)}
+              aria-label="Zoom out"
+              onClick={() => {
+                setFitWidth(false);
+                setScale((current) => Math.max(0.4, current / 1.15));
+              }}
             >
-              <ChevronLeft className="size-3.5" />
+              <Minus className="size-4" />
             </button>
-            <span className="text-[11px] text-mute">
-              {matchIndex + 1}/{matches.length}
-            </span>
+            <button
+              type="button"
+              className="btn-ghost-sm h-8 px-2 text-xs"
+              onClick={() => setFitWidth(true)}
+            >
+              Fit width
+            </button>
             <button
               type="button"
               className="btn-ghost-sm size-8 justify-center px-0"
-              aria-label="Next match"
-              onClick={() => jumpMatch(1)}
+              aria-label="Zoom in"
+              onClick={() => {
+                setFitWidth(false);
+                setScale((current) => Math.min(3, current * 1.15));
+              }}
             >
-              <ChevronRight className="size-3.5" />
+              <Plus className="size-4" />
             </button>
-          </div>
-        ) : searchNote ? (
-          <span className="text-[11px] text-mute">{searchNote}</span>
-        ) : null}
 
-        {outline ? (
-          <button
-            type="button"
-            className="btn-ghost-sm size-8 justify-center px-0"
-            aria-pressed={outlineOpen}
-            aria-label="Table of contents"
-            onClick={() => setOutlineOpen((value) => !value)}
-          >
-            <List className="size-4" />
-          </button>
-        ) : null}
-        <button
-          type="button"
-          className="btn-ghost-sm size-8 justify-center px-0"
-          aria-pressed={focus}
-          aria-label={focus ? "Exit focus mode" : "Focus mode"}
-          onClick={onToggleFocus}
-        >
-          <Focus className="size-4" />
-        </button>
-        <button
-          type="button"
-          className="btn-ghost-sm size-8 justify-center px-0"
-          aria-label={fullscreen ? "Exit fullscreen" : "Fullscreen"}
-          onClick={() => void toggleFullscreen()}
-        >
-          {fullscreen ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
-        </button>
+            <form
+              className="ml-auto flex min-w-[160px] flex-1 items-center gap-1 sm:max-w-xs sm:flex-none"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void search(query);
+              }}
+            >
+              <input
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder="Search in PDF"
+                aria-label="Search in PDF"
+                className="h-8 min-w-0 flex-1 rounded-md border border-hairline bg-card px-2 text-sm text-ink placeholder:text-faint"
+              />
+              <button
+                type="submit"
+                className="btn-ghost-sm size-8 justify-center px-0"
+                aria-label="Search document"
+              >
+                {searching ? (
+                  <Loader2 className="size-3.5 animate-spin" />
+                ) : (
+                  <Search className="size-3.5" />
+                )}
+              </button>
+            </form>
+            {matches.length > 1 ? (
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  className="btn-ghost-sm size-8 justify-center px-0"
+                  aria-label="Previous match"
+                  onClick={() => jumpMatch(-1)}
+                >
+                  <ChevronLeft className="size-3.5" />
+                </button>
+                <span className="text-[11px] text-mute">
+                  {matchIndex + 1}/{matches.length}
+                </span>
+                <button
+                  type="button"
+                  className="btn-ghost-sm size-8 justify-center px-0"
+                  aria-label="Next match"
+                  onClick={() => jumpMatch(1)}
+                >
+                  <ChevronRight className="size-3.5" />
+                </button>
+              </div>
+            ) : searchNote ? (
+              <span className="text-[11px] text-mute">{searchNote}</span>
+            ) : null}
+
+            {outline ? (
+              <button
+                type="button"
+                className="btn-ghost-sm size-8 justify-center px-0"
+                aria-pressed={outlineOpen}
+                aria-label="Table of contents"
+                onClick={() => setOutlineOpen((value) => !value)}
+              >
+                <List className="size-4" />
+              </button>
+            ) : null}
+            <button
+              type="button"
+              className="btn-ghost-sm size-8 justify-center px-0"
+              aria-pressed={false}
+              aria-label="Focus mode"
+              onClick={onToggleFocus}
+            >
+              <Focus className="size-4" />
+            </button>
+            <button
+              type="button"
+              className="btn-ghost-sm size-8 justify-center px-0"
+              aria-label={fullscreen ? "Exit fullscreen" : "Fullscreen"}
+              onClick={() => void toggleFullscreen()}
+            >
+              {fullscreen ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
+            </button>
+          </>
+        )}
       </div>
 
       <div className="flex min-h-0 flex-1">
@@ -426,7 +438,10 @@ export function PdfDocument({
             <OutlineList items={outline} onOpen={(item) => void openOutline(item)} />
           </nav>
         ) : null}
-        <div ref={stageRef} className="min-h-0 flex-1 overflow-auto bg-hairline-soft/70 p-3">
+        <div
+          ref={stageRef}
+          className={`min-h-0 flex-1 overflow-auto bg-hairline-soft/70 ${focus ? "p-2 sm:p-4" : "p-3"}`}
+        >
           {!ready ? (
             <div className="flex h-full items-center justify-center gap-2 text-sm text-mute">
               <Loader2 className="size-4 animate-spin" />
