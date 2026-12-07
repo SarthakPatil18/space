@@ -27,12 +27,12 @@ function LibraryPage() {
   const { saved, recent } = useLibrary();
   const [subjectId, setSubjectId] = useState("all");
   const [category, setCategory] = useState<"all" | Category>("all");
-  const savedQuery = useQuery(resourcesByIdsQuery(saved));
   const recentIds = recent.map((entry) => entry.id);
-  const recentQuery = useQuery(resourcesByIdsQuery(recentIds));
+  const libraryIds = useMemo(() => [...new Set([...saved, ...recentIds])], [recentIds, saved]);
+  const libraryQuery = useQuery(resourcesByIdsQuery(libraryIds));
 
   const savedResources = useMemo(() => {
-    const rows = (savedQuery.data ?? []) as ResourceWithSubject[];
+    const rows = (libraryQuery.data ?? []) as ResourceWithSubject[];
     const byId = new Map(rows.map((row) => [row.id, row]));
     return saved
       .map((id) => byId.get(id) ?? null)
@@ -43,25 +43,25 @@ function LibraryPage() {
         if (category !== "all" && row.category !== category) return false;
         return true;
       });
-  }, [category, saved, savedQuery.data, subjectId]);
+  }, [category, libraryQuery.data, saved, subjectId]);
 
   const subjects = useMemo(() => {
-    const rows = (savedQuery.data ?? []) as ResourceWithSubject[];
+    const rows = (libraryQuery.data ?? []) as ResourceWithSubject[];
     const map = new Map<string, string>();
     for (const row of rows) {
       if (row.subjects) map.set(row.subjects.id, row.subjects.name);
     }
     return [...map.entries()];
-  }, [savedQuery.data]);
+  }, [libraryQuery.data]);
 
   const recentResources = useMemo(() => {
-    const rows = (recentQuery.data ?? []) as ResourceWithSubject[];
+    const rows = (libraryQuery.data ?? []) as ResourceWithSubject[];
     const byId = new Map(rows.map((row) => [row.id, row]));
     return recent
       .map((entry) => byId.get(entry.id))
       .filter((row): row is ResourceWithSubject => Boolean(row))
       .slice(0, 6);
-  }, [recent, recentQuery.data]);
+  }, [libraryQuery.data, recent]);
 
   return (
     <div className="min-h-screen">
@@ -117,10 +117,10 @@ function LibraryPage() {
                   </Link>
                 }
               />
-            ) : savedQuery.isPending ? (
+            ) : libraryQuery.isPending ? (
               <SkeletonRows count={3} />
-            ) : savedQuery.isError ? (
-              <ErrorState onRetry={() => void savedQuery.refetch()} />
+            ) : libraryQuery.isError ? (
+              <ErrorState onRetry={() => void libraryQuery.refetch()} />
             ) : savedResources.length === 0 ? (
               <EmptyState title="No saved files match" description="Try another subject or type." />
             ) : (
@@ -138,9 +138,9 @@ function LibraryPage() {
                 ) : null,
               )
             )}
-            {savedQuery.isSuccess
+            {libraryQuery.isSuccess
               ? saved
-                  .filter((id) => !(savedQuery.data ?? []).some((row) => row.id === id))
+                  .filter((id) => !(libraryQuery.data ?? []).some((row) => row.id === id))
                   .filter(() => subjectId === "all" && category === "all")
                   .map((id) => (
                     <div
@@ -171,10 +171,10 @@ function LibraryPage() {
                 title="No recent files"
                 description="Files you open will be listed here."
               />
-            ) : recentQuery.isPending ? (
+            ) : libraryQuery.isPending ? (
               <SkeletonRows count={2} />
-            ) : recentQuery.isError ? (
-              <ErrorState onRetry={() => void recentQuery.refetch()} />
+            ) : libraryQuery.isError ? (
+              <ErrorState onRetry={() => void libraryQuery.refetch()} />
             ) : recentResources.length === 0 ? (
               <EmptyState
                 title="Those files are gone"
