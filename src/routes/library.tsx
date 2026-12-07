@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { SiteFooter, SiteHeader } from "@/components/divhub/site-header";
 import { ResourceRow, type ResourceWithSubject } from "@/components/divhub/resource-row";
 import { Breadcrumbs, EmptyState, ErrorState, SkeletonRows } from "@/components/divhub/ui-bits";
+import { FilterChips } from "@/components/divhub/filter-chips";
 import { CATEGORY_META, resourcesByIdsQuery, type Category } from "@/lib/divhub";
 import { removeSaved } from "@/lib/library";
 import { useLibrary } from "@/hooks/use-library";
@@ -87,19 +88,18 @@ function LibraryPage() {
               </option>
             ))}
           </select>
-          <select
-            aria-label="Filter by type"
+          <FilterChips
+            label="Filter by type"
             value={category}
-            onChange={(event) => setCategory(event.target.value as "all" | Category)}
-            className="h-9 rounded-lg border border-hairline bg-card px-3 text-sm text-ink"
-          >
-            <option value="all">All types</option>
-            {Object.entries(CATEGORY_META).map(([key, meta]) => (
-              <option key={key} value={key}>
-                {meta.label}
-              </option>
-            ))}
-          </select>
+            options={[
+              { value: "all", label: "All types" },
+              ...Object.entries(CATEGORY_META).map(([key, meta]) => ({
+                value: key,
+                label: meta.label,
+              })),
+            ]}
+            onChange={(value) => setCategory(value as "all" | Category)}
+          />
         </div>
 
         <section className="mt-8" aria-labelledby="saved-heading">

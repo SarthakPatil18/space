@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { SiteFooter, SiteHeader } from "@/components/divhub/site-header";
 import { Breadcrumbs, EmptyState, ErrorState, SkeletonRows } from "@/components/divhub/ui-bits";
+import { FilterChips } from "@/components/divhub/filter-chips";
 import {
   CATEGORY_META,
   activityQuery,
@@ -69,50 +70,44 @@ function WhatsNewPage() {
           Files added to the public library, and files that were updated after they were uploaded.
         </p>
 
-        <div className="mt-6 flex flex-wrap gap-2">
-          {(
-            [
-              ["all", "All"],
-              ["new", "New"],
-              ["updated", "Updated"],
-            ] as const
-          ).map(([value, label]) => (
-            <button
-              key={value}
-              type="button"
-              aria-pressed={kind === value}
-              onClick={() => setKind(value)}
-              className={kind === value ? "btn-primary-sm" : "btn-ghost-sm"}
+        <div className="mt-6 flex flex-col gap-3">
+          <FilterChips
+            label="Filter by update"
+            value={kind}
+            options={[
+              { value: "all", label: "All" },
+              { value: "new", label: "New" },
+              { value: "updated", label: "Updated" },
+            ]}
+            onChange={(value) => setKind(value as Kind)}
+          />
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              aria-label="Filter by subject"
+              value={subjectId}
+              onChange={(event) => setSubjectId(event.target.value)}
+              className="h-9 rounded-lg border border-hairline bg-card px-3 text-sm text-ink"
             >
-              {label}
-            </button>
-          ))}
-          <select
-            aria-label="Filter by subject"
-            value={subjectId}
-            onChange={(event) => setSubjectId(event.target.value)}
-            className="h-9 rounded-lg border border-hairline bg-card px-3 text-sm text-ink"
-          >
-            <option value="all">All subjects</option>
-            {(subjects.data ?? []).map((subject) => (
-              <option key={subject.id} value={subject.id}>
-                {subject.name}
-              </option>
-            ))}
-          </select>
-          <select
-            aria-label="Filter by type"
-            value={category}
-            onChange={(event) => setCategory(event.target.value as "all" | Category)}
-            className="h-9 rounded-lg border border-hairline bg-card px-3 text-sm text-ink"
-          >
-            <option value="all">All types</option>
-            {Object.entries(CATEGORY_META).map(([key, meta]) => (
-              <option key={key} value={key}>
-                {meta.label}
-              </option>
-            ))}
-          </select>
+              <option value="all">All subjects</option>
+              {(subjects.data ?? []).map((subject) => (
+                <option key={subject.id} value={subject.id}>
+                  {subject.name}
+                </option>
+              ))}
+            </select>
+            <FilterChips
+              label="Filter by type"
+              value={category}
+              options={[
+                { value: "all", label: "All types" },
+                ...Object.entries(CATEGORY_META).map(([key, meta]) => ({
+                  value: key,
+                  label: meta.label,
+                })),
+              ]}
+              onChange={(value) => setCategory(value as "all" | Category)}
+            />
+          </div>
         </div>
 
         <div className="mt-6 space-y-2">

@@ -353,13 +353,25 @@ html.dark .logo-dark-img,
   }
 }
 
+.chip-press {
+  transition-property: transform, background-color, color, border-color;
+  transition-duration: 140ms;
+  transition-timing-function: var(--ease-out), ease, ease, ease;
+}
+
+.chip-press:active {
+  transform: scale(0.97);
+}
+
 .save-icon {
   transition: transform 150ms var(--ease-out);
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .chip-press:active,
   .save-icon {
     transform: none;
+    animation: none;
     transition: none;
   }
 }
