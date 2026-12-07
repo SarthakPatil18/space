@@ -15,6 +15,7 @@ import {
   prefetchResourceUrl,
 } from "@/lib/divhub";
 import { PdfViewerModal, type ModalResource } from "./pdf-viewer-modal";
+import { prefetchPdfForResource } from "./pdf-document";
 import { SaveButton } from "./save-button";
 import type { ResourceWithSubject } from "./resource-row";
 
@@ -71,8 +72,14 @@ export function ResourceCard({
   return (
     <>
       <article
-        onMouseEnter={() => prefetchResourceUrl(resource)}
-        onTouchStart={() => prefetchResourceUrl(resource)}
+        onMouseEnter={() => {
+          prefetchResourceUrl(resource);
+          prefetchPdfForResource(resource);
+        }}
+        onTouchStart={() => {
+          prefetchResourceUrl(resource);
+          prefetchPdfForResource(resource);
+        }}
         className="hairline-card group relative flex flex-col justify-between h-full overflow-hidden p-4 sm:p-5 transition-all duration-200 hover:-translate-y-1 hover:shadow-float bg-card"
         style={{
           borderTopWidth: "3px",

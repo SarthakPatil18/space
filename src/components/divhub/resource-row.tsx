@@ -17,6 +17,7 @@ import {
 } from "@/lib/divhub";
 import { FileIcon } from "./ui-bits";
 import { PdfViewerModal, type ModalResource } from "./pdf-viewer-modal";
+import { prefetchPdfForResource } from "./pdf-document";
 import { SaveButton } from "./save-button";
 
 export type ResourceWithSubject = Resource & {
@@ -75,8 +76,14 @@ export function ResourceRow({
   return (
     <>
       <article
-        onMouseEnter={() => prefetchResourceUrl(resource)}
-        onTouchStart={() => prefetchResourceUrl(resource)}
+        onMouseEnter={() => {
+          prefetchResourceUrl(resource);
+          prefetchPdfForResource(resource);
+        }}
+        onTouchStart={() => {
+          prefetchResourceUrl(resource);
+          prefetchPdfForResource(resource);
+        }}
         className="hairline-card flex flex-col gap-3 p-4 transition-all hover:shadow-whisper sm:flex-row sm:items-center sm:gap-4 hover:bg-[var(--hover-bg)]"
         style={{ "--hover-bg": `${subjectColor}05` } as React.CSSProperties}
       >

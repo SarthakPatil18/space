@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import {
   ChevronLeft,
   ChevronRight,
@@ -42,6 +42,17 @@ function loadPdfjs(): Promise<PdfModule> {
 /** Start loading pdf.js early (e.g. when opening the viewer modal). */
 export function prefetchPdfJs(): void {
   void loadPdfjs();
+}
+
+/** Warm the reader when a PDF card is hovered. Skips images and slide decks. */
+export function prefetchPdfForResource(
+  resource: { file_path?: string | null; file_type?: string | null } | null | undefined,
+): void {
+  if (!resource) return;
+  const hint = `${resource.file_path || ""} ${resource.file_type || ""}`.toLowerCase();
+  if (/\.(png|jpe?g|webp|gif|svg|pptx?|key)(\?|$)/.test(hint)) return;
+  if (/(png|jpe?g|webp|gif|svg|ppt)/.test(resource.file_type || "")) return;
+  prefetchPdfJs();
 }
 
 export function PdfDocument({
@@ -88,7 +99,11 @@ export function PdfDocument({
     void (async () => {
       try {
         const pdfjs = await loadPdfjs();
-        const doc = await pdfjs.getDocument({ url }).promise;
+        const doc = await pdfjs.getDocument({
+          url,
+          disableAutoFetch: true,
+          disableStream: false,
+        }).promise;
         if (cancelled) {
           await doc.cleanup();
           return;
@@ -165,10 +180,10 @@ export function PdfDocument({
     void (async () => {
       const first = await doc.getPage(1);
       if (cancelled) return;
-      const estimate = first.getViewport({ scale }).height;
+      const estimate = first.getViewport({ scale: 1 }).height;
       setPageHeights(Array.from({ length: doc.numPages }, () => estimate));
 
-      const batchSize = 8;
+      const batchSize = 3;
       for (let start = 1; start <= doc.numPages; start += batchSize) {
         const end = Math.min(doc.numPages, start + batchSize - 1);
         const pages = await Promise.all(
@@ -181,7 +196,7 @@ export function PdfDocument({
               ? [...current]
               : Array.from({ length: doc.numPages }, () => estimate);
           pages.forEach((pdfPage, offset) => {
-            next[start + offset - 1] = pdfPage.getViewport({ scale }).height;
+            next[start + offset - 1] = pdfPage.getViewport({ scale: 1 }).height;
           });
           return next;
         });
@@ -191,7 +206,7 @@ export function PdfDocument({
     return () => {
       cancelled = true;
     };
-  }, [pageCount, ready, scale]);
+  }, [pageCount, ready]);
 
   useEffect(() => {
     const stage = stageRef.current;
@@ -289,6 +304,11 @@ export function PdfDocument({
     node.addEventListener("keydown", onKey);
     return () => node.removeEventListener("keydown", onKey);
   }, [pageCount]);
+
+  const shownHeights = useMemo(
+    () => pageHeights.map((height) => height * scale),
+    [pageHeights, scale],
+  );
 
   async function openOutline(item: OutlineItem) {
     const doc = docRef.current;
@@ -553,7 +573,7 @@ export function PdfDocument({
                   <OutlineList items={outline} onOpen={(item) => void openOutline(item)} />
                 </nav>
               ) : null}
-              {pageHeights.map((height, index) => (
+              {shownHeights.map((height, index) => (
                 <PdfPageCanvas
                   key={index + 1}
                   doc={pdfDoc}
