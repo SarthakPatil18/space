@@ -259,6 +259,39 @@ export async function getDriveFile(fileId: string): Promise<DriveFile> {
   return (await response.json()) as DriveFile;
 }
 
+/** Emails the inbox a link to a newly uploaded file. The file stays private. */
+export async function notifyInboxOfUpload(fileId: string, message: string): Promise<void> {
+  const email = process.env["CONTRIBUTION_INBOX"]?.trim() || "space.mitaoe@gmail.com";
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    throw new DriveError("The contribution inbox address is not valid.");
+  }
+
+  const params = new URLSearchParams({
+    supportsAllDrives: "true",
+    sendNotificationEmail: "true",
+    emailMessage: message.replace(/\s+/g, " ").trim().slice(0, 500),
+    fields: "id",
+  });
+
+  const response = await driveFetch(
+    `${DRIVE_API}/files/${encodeURIComponent(fileId)}/permissions?${params}`,
+    {
+      method: "POST",
+      headers: { "content-type": "application/json; charset=UTF-8" },
+      body: JSON.stringify({
+        role: "reader",
+        type: "user",
+        emailAddress: email,
+      }),
+    },
+  );
+
+  if (response.ok || response.status === 409) return;
+
+  const detail = await response.text().catch(() => "");
+  throw new DriveError(`Could not email the upload (${response.status}). ${detail}`.slice(0, 400));
+}
+
 /** Link-only access: the file is not indexed and the URL stays unguessable. */
 export async function shareDriveFile(fileId: string): Promise<void> {
   const response = await driveFetch(

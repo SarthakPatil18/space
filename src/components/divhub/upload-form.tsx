@@ -623,7 +623,7 @@ export function UploadForm() {
           <div className="flex flex-col gap-3 border-t border-hairline pt-4 sm:flex-row sm:items-center sm:justify-between">
             <p className="flex items-center gap-1.5 text-[11px] leading-relaxed text-mute">
               <ShieldCheck className="size-3.5 shrink-0" aria-hidden="true" />
-              Files go to a private Drive and stay hidden until an admin approves them.
+              Each file is emailed to the SPACE inbox and stays hidden until an admin approves it.
             </p>
             <button
               type="submit"

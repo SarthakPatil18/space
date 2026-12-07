@@ -12,6 +12,7 @@ import {
   getDriveFile,
   isDriveConfigured,
   revokePublicPermission,
+  notifyInboxOfUpload,
   shareDriveFile,
 } from "./drive.server";
 
@@ -396,6 +397,19 @@ export const completeSubmissionServer = createServerFn({ method: "POST" })
           error: "The file uploaded, but we could not save it. Please try again.",
         };
       }
+
+      const notice = [
+        `New SPACE upload: ${payload.fileName}`,
+        `${payload.subjectCode} · ${payload.category} · ${payload.academicYear}`,
+        payload.contributorName ? `From ${payload.contributorName}` : null,
+        payload.description,
+      ]
+        .filter(Boolean)
+        .join(". ");
+
+      await notifyInboxOfUpload(data.driveFileId, notice).catch((mailError) => {
+        console.error("[submissions] Could not email the upload", mailError);
+      });
 
       return { ok: true as const, id: inserted.id, status: "pending" as const };
     } catch (error) {
