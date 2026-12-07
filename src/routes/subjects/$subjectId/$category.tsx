@@ -2,15 +2,18 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import {
+  Archive,
   Filter,
-  Search,
-  X,
   LayoutGrid,
   List,
+  Loader2,
+  Search,
   Sparkles,
   Layers,
   FileCheck,
+  X,
 } from "lucide-react";
+import { toast } from "sonner";
 import { SiteFooter, SiteHeader } from "@/components/divhub/site-header";
 import { ResourceRow, type ResourceWithSubject } from "@/components/divhub/resource-row";
 import { ResourceCard } from "@/components/divhub/resource-card";
@@ -37,6 +40,7 @@ import {
   subjectQuery,
   subjectResourcesQuery,
 } from "@/lib/divhub";
+import { categoryZipName, downloadCategoryZip } from "@/lib/download-zip";
 
 export const Route = createFileRoute("/subjects/$subjectId/$category")({
   loader: async ({ context, params }) => {
@@ -72,6 +76,8 @@ function CategoryPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedYear, setSelectedYear] = useState<number | "all">("all");
   const [selectedExamTypeTab, setSelectedExamTypeTab] = useState<"all" | "mse" | "ese">("all");
+  const [zipBusy, setZipBusy] = useState(false);
+  const [zipProgress, setZipProgress] = useState<{ done: number; total: number } | null>(null);
 
   const [viewMode, setViewMode] = useState<"grid" | "list">(() => {
     if (typeof window !== "undefined") {
@@ -94,6 +100,14 @@ function CategoryPage() {
   const categoryResources = valid
     ? allResources.filter((r) => r.category === category)
     : [];
+
+  const zipResources = useMemo(
+    () =>
+      categoryResources.filter(
+        (resource) => resource.file_path || resource.file_url || resource.drive_file_id,
+      ),
+    [categoryResources],
+  );
 
   // Extract all unique years available in resources for this subject
   const availableYears = useMemo(() => {
@@ -162,6 +176,32 @@ function CategoryPage() {
         ))}
       </div>
     );
+  }
+
+  async function handleDownloadAllZip() {
+    if (zipBusy || zipResources.length === 0) return;
+    setZipBusy(true);
+    setZipProgress({ done: 0, total: zipResources.length });
+    try {
+      const zipName = categoryZipName(subject.data?.code, CATEGORY_META[category].label);
+      const result = await downloadCategoryZip(zipResources, zipName, (done, total) => {
+        setZipProgress({ done, total });
+      });
+      if (result.failed > 0) {
+        toast.success(
+          `Saved ${result.saved} of ${zipResources.length} files. ${result.failed} could not be added.`,
+        );
+      } else {
+        toast.success(
+          `Downloaded ${result.saved} file${result.saved === 1 ? "" : "s"} as ${zipName}`,
+        );
+      }
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not create the zip.");
+    } finally {
+      setZipBusy(false);
+      setZipProgress(null);
+    }
   }
 
   function renderLoadingSkeletons() {
@@ -263,6 +303,30 @@ function CategoryPage() {
 
                 {/* Filter & View Mode Actions */}
                 <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                  <button
+                    type="button"
+                    className="btn-ghost-sm shrink-0"
+                    disabled={zipBusy || zipResources.length === 0}
+                    aria-busy={zipBusy}
+                    aria-label={
+                      zipResources.length === 0
+                        ? "No files to download in this section"
+                        : "Download all files in this section as a zip"
+                    }
+                    onClick={() => void handleDownloadAllZip()}
+                  >
+                    {zipBusy ? (
+                      <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
+                    ) : (
+                      <Archive className="size-3.5" aria-hidden="true" />
+                    )}
+                    <span className="tabular-nums">
+                      {zipBusy && zipProgress
+                        ? `${zipProgress.done}/${zipProgress.total}`
+                        : "Download all"}
+                    </span>
+                  </button>
+
                   <FilterDropdown
                     selectedExam={selectedExamTypeTab}
                     onExamChange={setSelectedExamTypeTab}
