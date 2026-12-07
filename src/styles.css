@@ -86,6 +86,9 @@ html.dark .logo-dark-img,
 
 :root {
   --radius: 6px;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 
   --ink: oklch(0.205 0 0); /* #171717 */
   --body: oklch(0.44 0 0); /* #4d4d4d */
@@ -347,5 +350,16 @@ html.dark .logo-dark-img,
   }
   to {
     clip-path: circle(var(--tk-r) at var(--tk-x) var(--tk-y));
+  }
+}
+
+.save-icon {
+  transition: transform 150ms var(--ease-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .save-icon {
+    transform: none;
+    transition: none;
   }
 }
