@@ -5,6 +5,8 @@ import { toast } from "sonner";
 import {
   CATEGORY_META,
   getDriveDownloadUrl,
+  getSlidesPresentationId,
+  getSlidesViewUrl,
   getExamType,
   getExamYear,
   getUnit,
@@ -36,6 +38,11 @@ export function ResourceCard({
   async function handleDownload() {
     if (resource.drive_file_id) {
       window.open(getDriveDownloadUrl(resource.drive_file_id), "_blank", "noopener,noreferrer");
+      return;
+    }
+    const slidesId = getSlidesPresentationId(resource.id);
+    if (slidesId) {
+      window.open(getSlidesViewUrl(slidesId), "_blank", "noopener,noreferrer");
       return;
     }
     try {

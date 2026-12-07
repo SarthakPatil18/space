@@ -77,6 +77,24 @@ export function getDriveViewUrl(fileId: string): string {
   return `https://drive.google.com/file/d/${encodeURIComponent(fileId)}/view`;
 }
 
+/** Decks that open as Google Slides instead of the stored PowerPoint. */
+const SLIDES_BY_RESOURCE_ID: Record<string, string> = {
+  "5df9995a-96b0-4c7b-af4e-85f2ff660c8d": "1e6pTVQjCsfkTX4F-y8g2uGBsEB55Mj5fzyCoCPlz-0c",
+};
+
+export function getSlidesPresentationId(resourceId?: string | null): string | null {
+  if (!resourceId) return null;
+  return SLIDES_BY_RESOURCE_ID[resourceId] ?? null;
+}
+
+export function getSlidesEmbedUrl(presentationId: string): string {
+  return `https://docs.google.com/presentation/d/${encodeURIComponent(presentationId)}/embed?start=false&loop=false`;
+}
+
+export function getSlidesViewUrl(presentationId: string): string {
+  return `https://docs.google.com/presentation/d/${encodeURIComponent(presentationId)}/edit?usp=sharing`;
+}
+
 export const DEFAULT_SUBJECT_COLORS: Record<string, string> = {
   OS: "#3B82F6",
   DSA: "#10B981",

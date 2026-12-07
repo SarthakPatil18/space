@@ -10,7 +10,14 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
-import { getDriveDownloadUrl, getDrivePreviewUrl, resolveResourceUrl } from "@/lib/divhub";
+import {
+  getDriveDownloadUrl,
+  getDrivePreviewUrl,
+  getSlidesEmbedUrl,
+  getSlidesPresentationId,
+  getSlidesViewUrl,
+  resolveResourceUrl,
+} from "@/lib/divhub";
 import { recordView } from "@/lib/library";
 import { PdfDocument } from "./pdf-document";
 import { SaveButton } from "./save-button";
@@ -33,6 +40,19 @@ function getFileType(fileOrPath: string): "image" | "ppt" | "pdf" {
   if (["png", "jpg", "jpeg", "webp", "gif", "svg"].includes(ext)) return "image";
   if (["ppt", "pptx", "key"].includes(ext)) return "ppt";
   return "pdf";
+}
+
+const GOOGLE_PREVIEW_LIMIT = 20 * 1024 * 1024;
+
+async function readContentLength(fileUrl: string): Promise<number | null> {
+  try {
+    const head = await fetch(fileUrl, { method: "HEAD" });
+    const length = Number(head.headers.get("content-length"));
+    if (head.ok && Number.isFinite(length) && length > 0) return length;
+  } catch {
+    return null;
+  }
+  return null;
 }
 
 function isMobileUser(): boolean {
@@ -59,6 +79,7 @@ export function PdfViewerModal({
   const [isMobile, setIsMobile] = useState<boolean>(() => isMobileUser());
   const [focus, setFocus] = useState(initialFocus);
   const [pdfFallback, setPdfFallback] = useState(false);
+  const [tooLarge, setTooLarge] = useState(false);
 
   const fileType = resource ? getFileType(resource.file_path || resource.title) : "pdf";
   const usePdfReader =
@@ -70,7 +91,13 @@ export function PdfViewerModal({
   }, []);
 
   async function handleDownload() {
-    if (!url || !resource) return;
+    if (!resource) return;
+    const slidesId = getSlidesPresentationId(resource.id);
+    if (slidesId) {
+      window.open(getSlidesViewUrl(slidesId), "_blank", "noopener,noreferrer");
+      return;
+    }
+    if (!url) return;
     if (resource.previewUrl) {
       const downloadUrl = resource.previewUrl.includes("download=1")
         ? resource.previewUrl
@@ -151,30 +178,57 @@ export function PdfViewerModal({
     setLoading(true);
     setError(null);
     setUrl(null);
+    setTooLarge(false);
     setIsMobile(isMobileUser());
 
-    if (resource.previewUrl) {
-      setUrl(resource.previewUrl);
+    const finish = (resolvedUrl: string, oversized: boolean) => {
+      if (!isMounted) return;
+      setUrl(resolvedUrl);
+      setTooLarge(oversized);
       setLoading(false);
+    };
+
+    if (resource.previewUrl) {
+      finish(resource.previewUrl, false);
       return () => {
         isMounted = false;
       };
     }
 
     if (resource.drive_file_id) {
-      setUrl(getDrivePreviewUrl(resource.drive_file_id));
-      setLoading(false);
+      finish(getDrivePreviewUrl(resource.drive_file_id), false);
+      return () => {
+        isMounted = false;
+      };
+    }
+
+    const slidesId = getSlidesPresentationId(resource.id);
+    if (slidesId) {
+      finish(getSlidesEmbedUrl(slidesId), false);
       return () => {
         isMounted = false;
       };
     }
 
     resolveResourceUrl(resource)
-      .then((resolvedUrl) => {
-        if (isMounted) {
-          setUrl(resolvedUrl);
-          setLoading(false);
+      .then(async (resolvedUrl) => {
+        if (!isMounted) return;
+        const known = resource.file_size;
+        const ppt = getFileType(resource.file_path || resource.title) === "ppt";
+        if (!ppt) {
+          finish(resolvedUrl, false);
+          return;
         }
+        if (typeof known === "number" && known > GOOGLE_PREVIEW_LIMIT) {
+          finish(resolvedUrl, true);
+          return;
+        }
+        if (typeof known === "number" && known > 0) {
+          finish(resolvedUrl, false);
+          return;
+        }
+        const measured = await readContentLength(resolvedUrl);
+        finish(resolvedUrl, measured == null || measured > GOOGLE_PREVIEW_LIMIT);
       })
       .catch((err) => {
         if (isMounted) {
@@ -289,6 +343,29 @@ export function PdfViewerModal({
                 Close preview
               </button>
             </div>
+          ) : url && tooLarge ? (
+            <div className="flex max-w-md flex-col items-center justify-center space-y-3 p-8 text-center">
+              <Presentation className="size-10 text-mute" />
+              <h3 className="text-base font-semibold text-ink">
+                This deck is too large to preview
+              </h3>
+              <p className="text-sm text-mute">
+                The in-page viewer stops at 20 MB. Download the file and open it in PowerPoint.
+              </p>
+              <button
+                type="button"
+                onClick={() => void handleDownload()}
+                disabled={downloading}
+                className="btn-primary-sm mt-2"
+              >
+                {downloading ? (
+                  <Loader2 className="size-3.5 animate-spin" />
+                ) : (
+                  <Download className="size-3.5" />
+                )}
+                {downloading ? "Downloading..." : "Download"}
+              </button>
+            </div>
           ) : url && usePdfReader ? (
             <PdfDocument
               url={url}
@@ -298,7 +375,7 @@ export function PdfViewerModal({
               onFallback={handlePdfFallback}
             />
           ) : url ? (
-            resource.drive_file_id ? (
+            resource.drive_file_id || getSlidesPresentationId(resource.id) ? (
               <iframe
                 src={url}
                 title={resource.title}
