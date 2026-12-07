@@ -49,6 +49,15 @@ export function SiteHeader() {
             >
               <Search className="size-4" aria-hidden="true" />
             </Link>
+            <button
+              type="button"
+              aria-label="Keyboard shortcuts"
+              title="Keyboard shortcuts (?)"
+              onClick={() => window.dispatchEvent(new Event("space-shortcuts-open"))}
+              className="inline-flex size-9 items-center justify-center rounded-full text-sm font-medium text-mute transition-colors hover:bg-hairline-soft hover:text-ink"
+            >
+              ?
+            </button>
             <ThemeMorphButton className="rounded-full text-mute hover:bg-hairline-soft hover:text-ink" />
           </div>
         </div>

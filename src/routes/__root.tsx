@@ -13,6 +13,7 @@ import { Analytics } from "@vercel/analytics/react";
 import { SpeedInsights } from "@vercel/speed-insights/react";
 import { Toaster } from "sonner";
 import { CommandPalette } from "@/components/divhub/command-palette";
+import { ShortcutCard } from "@/components/divhub/shortcut-card";
 import { getThemeScript, ThemeTransitionProvider } from "@/components/transitions/theme-transition";
 
 import appCss from "../styles.css?url";
@@ -140,6 +141,7 @@ function RootComponent() {
         {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
         <Outlet />
         <CommandPalette />
+        <ShortcutCard />
         <Toaster position="bottom-center" />
         <Analytics />
         <SpeedInsights />
