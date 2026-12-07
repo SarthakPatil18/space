@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useMemo, useState, startTransition, ViewTransition } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { SiteFooter, SiteHeader } from "@/components/divhub/site-header";
 import { Breadcrumbs, EmptyState, ErrorState, SkeletonRows } from "@/components/divhub/ui-bits";
@@ -79,13 +79,13 @@ function WhatsNewPage() {
               { value: "new", label: "New" },
               { value: "updated", label: "Updated" },
             ]}
-            onChange={(value) => setKind(value as Kind)}
+            onChange={(value) => startTransition(() => setKind(value as Kind))}
           />
           <div className="flex flex-wrap items-center gap-2">
             <select
               aria-label="Filter by subject"
               value={subjectId}
-              onChange={(event) => setSubjectId(event.target.value)}
+              onChange={(event) => startTransition(() => setSubjectId(event.target.value))}
               className="h-9 rounded-lg border border-hairline bg-card px-3 text-sm text-ink"
             >
               <option value="all">All subjects</option>
@@ -105,7 +105,7 @@ function WhatsNewPage() {
                   label: meta.label,
                 })),
               ]}
-              onChange={(value) => setCategory(value as "all" | Category)}
+              onChange={(value) => startTransition(() => setCategory(value as "all" | Category))}
             />
           </div>
         </div>
@@ -124,36 +124,39 @@ function WhatsNewPage() {
             rows.map((resource) => {
               const status = kindOf(resource);
               return (
-                <Link
-                  key={resource.id}
-                  to="/resources/$resourceId"
-                  params={{ resourceId: resource.id }}
-                  className="hairline-card flex flex-col gap-2 px-4 py-3 transition-colors hover:bg-hairline-soft/60 sm:flex-row sm:items-center sm:justify-between"
-                >
-                  <span className="min-w-0">
-                    <span className="block truncate text-[15px] font-medium text-ink">
-                      {resource.title}
-                    </span>
-                    <span className="mt-1 block text-xs text-mute">
-                      {resource.subjects?.name ?? "Subject"} ·{" "}
-                      {CATEGORY_META[resource.category]?.label ?? resource.category}
-                    </span>
-                  </span>
-                  <span className="flex shrink-0 items-center gap-2 text-xs">
-                    <span
-                      className={`rounded-md px-2 py-0.5 font-semibold ${
-                        status === "new"
-                          ? "bg-ink text-background"
-                          : "border border-hairline text-ink"
-                      }`}
+                <ViewTransition key={resource.id} name={`new-${resource.id}`} default="space-row">
+                  <div>
+                    <Link
+                      to="/resources/$resourceId"
+                      params={{ resourceId: resource.id }}
+                      className="hairline-card flex flex-col gap-2 px-4 py-3 transition-colors hover:bg-hairline-soft/60 sm:flex-row sm:items-center sm:justify-between"
                     >
-                      {status === "new" ? "New" : "Updated"}
-                    </span>
-                    <time dateTime={stamp(resource)} className="text-mute">
-                      {formatDate(stamp(resource))}
-                    </time>
-                  </span>
-                </Link>
+                      <span className="min-w-0">
+                        <span className="block truncate text-[15px] font-medium text-ink">
+                          {resource.title}
+                        </span>
+                        <span className="mt-1 block text-xs text-mute">
+                          {resource.subjects?.name ?? "Subject"} ·{" "}
+                          {CATEGORY_META[resource.category]?.label ?? resource.category}
+                        </span>
+                      </span>
+                      <span className="flex shrink-0 items-center gap-2 text-xs">
+                        <span
+                          className={`rounded-md px-2 py-0.5 font-semibold ${
+                            status === "new"
+                              ? "bg-ink text-background"
+                              : "border border-hairline text-ink"
+                          }`}
+                        >
+                          {status === "new" ? "New" : "Updated"}
+                        </span>
+                        <time dateTime={stamp(resource)} className="text-mute">
+                          {formatDate(stamp(resource))}
+                        </time>
+                      </span>
+                    </Link>
+                  </div>
+                </ViewTransition>
               );
             })
           )}

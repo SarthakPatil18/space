@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useMemo, useState, startTransition, ViewTransition } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { SiteFooter, SiteHeader } from "@/components/divhub/site-header";
 import { ResourceRow, type ResourceWithSubject } from "@/components/divhub/resource-row";
@@ -78,7 +78,7 @@ function LibraryPage() {
           <select
             aria-label="Filter by subject"
             value={subjectId}
-            onChange={(event) => setSubjectId(event.target.value)}
+            onChange={(event) => startTransition(() => setSubjectId(event.target.value))}
             className="h-9 rounded-lg border border-hairline bg-card px-3 text-sm text-ink"
           >
             <option value="all">All subjects</option>
@@ -98,7 +98,7 @@ function LibraryPage() {
                 label: meta.label,
               })),
             ]}
-            onChange={(value) => setCategory(value as "all" | Category)}
+            onChange={(value) => startTransition(() => setCategory(value as "all" | Category))}
           />
         </div>
 
@@ -126,7 +126,15 @@ function LibraryPage() {
             ) : (
               savedResources.map((resource) =>
                 resource ? (
-                  <ResourceRow key={resource.id} resource={resource} showSubject showCategory />
+                  <ViewTransition
+                    key={resource.id}
+                    name={`saved-${resource.id}`}
+                    default="space-row"
+                  >
+                    <div>
+                      <ResourceRow resource={resource} showSubject showCategory />
+                    </div>
+                  </ViewTransition>
                 ) : null,
               )
             )}

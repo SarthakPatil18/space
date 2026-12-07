@@ -353,6 +353,17 @@ html.dark .logo-dark-img,
   }
 }
 
+::view-transition-group(.space-row) {
+  animation-duration: 220ms;
+  animation-timing-function: var(--ease-in-out);
+}
+
+::view-transition-old(.space-row),
+::view-transition-new(.space-row) {
+  animation-duration: 180ms;
+  animation-timing-function: var(--ease-out);
+}
+
 .chip-press {
   transition-property: transform, background-color, color, border-color;
   transition-duration: 140ms;
@@ -368,6 +379,12 @@ html.dark .logo-dark-img,
 }
 
 @media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(.space-row),
+  ::view-transition-old(.space-row),
+  ::view-transition-new(.space-row) {
+    animation: none !important;
+  }
+
   .chip-press:active,
   .save-icon {
     transform: none;
