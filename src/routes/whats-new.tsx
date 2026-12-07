@@ -14,6 +14,12 @@ import {
 import type { ResourceWithSubject } from "@/components/divhub/resource-row";
 
 export const Route = createFileRoute("/whats-new")({
+  loader: async ({ context }) => {
+    await Promise.all([
+      context.queryClient.prefetchQuery(activityQuery()),
+      context.queryClient.prefetchQuery(subjectsQuery()),
+    ]);
+  },
   head: () => ({
     meta: [
       { title: "What's new — SPACE" },

@@ -39,6 +39,12 @@ import {
 } from "@/lib/divhub";
 
 export const Route = createFileRoute("/subjects/$subjectId/$category")({
+  loader: async ({ context, params }) => {
+    await Promise.all([
+      context.queryClient.prefetchQuery(subjectQuery(params.subjectId)),
+      context.queryClient.prefetchQuery(subjectResourcesQuery(params.subjectId)),
+    ]);
+  },
   head: () => ({
     meta: [
       { title: "Subject material — SPACE" },

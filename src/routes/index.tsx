@@ -11,6 +11,12 @@ import { EmptyState, ErrorState, SkeletonRows } from "@/components/divhub/ui-bit
 import { recentResourcesQuery, subjectsQuery } from "@/lib/divhub";
 
 export const Route = createFileRoute("/")({
+  loader: async ({ context }) => {
+    await Promise.all([
+      context.queryClient.prefetchQuery(subjectsQuery()),
+      context.queryClient.prefetchQuery(recentResourcesQuery(5)),
+    ]);
+  },
   head: () => ({
     meta: [
       { title: "SPACE — Every note. Every PYQ. Every file. One place." },
