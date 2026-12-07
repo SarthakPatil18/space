@@ -61,10 +61,7 @@ export function SkeletonRows({ count = 4 }: { count?: number }) {
   return (
     <div className="space-y-2" aria-busy="true" aria-label="Loading">
       {Array.from({ length: count }).map((_, i) => (
-        <div
-          key={i}
-          className="hairline-card h-[68px] animate-pulse bg-hairline-soft"
-        />
+        <div key={i} className="skeleton-shimmer hairline-card h-[68px]" />
       ))}
     </div>
   );
