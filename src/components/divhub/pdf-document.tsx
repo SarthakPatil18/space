@@ -78,8 +78,8 @@ export function PdfDocument({
   const [pageCount, setPageCount] = useState(0);
   const [pageHeights, setPageHeights] = useState<number[]>([]);
   const [pdfDoc, setPdfDoc] = useState<PDFDocumentProxy | null>(null);
-  const [scale, setScale] = useState(0.75);
-  const [fitMode, setFitMode] = useState<"page" | "width" | "manual">("page");
+  const [scale, setScale] = useState(1.2);
+  const [fitMode, setFitMode] = useState<"page" | "width" | "manual">("manual");
   const [fullscreen, setFullscreen] = useState(false);
   const [outline, setOutline] = useState<OutlineItem[] | null>(null);
   const [outlineOpen, setOutlineOpen] = useState(false);
@@ -95,6 +95,8 @@ export function PdfDocument({
     setPageHeights([]);
     setMatches([]);
     setSearchNote("");
+    setScale(1.2);
+    setFitMode("manual");
 
     void (async () => {
       try {
